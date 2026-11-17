@@ -1,0 +1,14 @@
+{
+  "name": "essay-guard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hosted prose checker and MCP server for essays and AI writing.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node --test"
+  }
+}
