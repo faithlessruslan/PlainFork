@@ -1,0 +1,71 @@
+# ---------------------------------------------
+# Secrets and environment files.
+# Real values live in Fly secrets, never in git.
+# ---------------------------------------------
+.env
+.env.*
+.envrc
+!.env.example
+*.env
+.env.local
+.dev.vars
+.dev.vars.*
+
+# Secret and key material
+secrets/
+.secrets/
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials*.json
+service-account*.json
+*token*.json
+.netrc
+.npmrc
+.aws/
+.gcp/
+.azure/
+kubeconfig*
+*.kubeconfig
+
+# ---------------------------------------------
+# Node and build output
+# ---------------------------------------------
+node_modules/
+coverage/
+dist/
+build/
+.turbo/
+.cache/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# ---------------------------------------------
+# Local data and scratch files
+# ---------------------------------------------
+data/*.sqlite
+data/*.sqlite3
+data/*.db
+*.sqlite
+*.sqlite3
+*.db
+tmp/
+.temp/
+.DS_Store
+
+# ---------------------------------------------
+# Tools
+# ---------------------------------------------
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.fly/
+.wrangler/
+.vercel/
