@@ -42,4 +42,6 @@ See `.env.example` for the names.
 
 ## Status
 
-Milestone 2 done: repo, checker engine, `/health`, tests, CI, Dockerfile.
+Milestone 2 done: repo, checker engine, `/health`, tests, Dockerfile, and a CI
+config in `ci/test.yml`. CI activation waits on a GitHub token with the
+`workflow` scope.
