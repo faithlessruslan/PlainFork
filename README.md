@@ -8,22 +8,40 @@ model, no token cost, a few milliseconds per check.
 
 ## Routes
 
-| Route | Method | Job |
-|---|---|---|
-| `/health` | GET | Returns `ok` |
-| `/` | GET | Service info and route list |
-| `/v1/tics` | GET | The catalog as JSON |
-| `/v1/check` | POST | Text in, verdict out |
-| `/mcp` | POST | MCP JSON-RPC for agents |
+| Route | Method | Auth | Job |
+|---|---|---|---|
+| `/health` | GET | none | Returns `ok` |
+| `/` | GET | none | Service info and route list |
+| `/v1/tics` | GET | none | The catalog as JSON |
+| `/v1/check` | POST | Bearer key | Text in, verdict out |
+| `/mcp` | POST | Bearer key | MCP JSON-RPC for agents |
 
 ```bash
 curl -X POST https://api.plainfork.com/v1/check \
   -H 'content-type: application/json' \
+  -H "Authorization: Bearer $ESSAY_GUARD_KEY" \
   -d '{"text":"The system usually caches a copy for the next request."}'
 ```
 
 The reply has `flag`, `tics`, `names`, `evidence`, `fix`, `message`, `reading`,
 `source`, `guide`, and `ms`.
+
+## Auth and quotas
+
+Every check and MCP call needs `Authorization: Bearer tg_live_...`.
+
+Keys are minted from the command line and printed once. Only the SHA-256 hash
+is stored in D1.
+
+```bash
+node scripts/new-key.mjs you@example.com            # free: 1,000 calls a month
+node scripts/new-key.mjs you@example.com starter    # 50,000 calls a month
+node scripts/new-key.mjs you@example.com team       # 500,000 calls a month
+```
+
+Responses carry `x-quota-limit` and `x-quota-remaining`. When the month is used
+up: 429 `quota_exceeded` with `Retry-After`. A missing key is 401 `missing_key`;
+a wrong or revoked key is 401 `invalid_key`.
 
 ## Limits
 
@@ -38,6 +56,10 @@ The reply has `flag`, `tics`, `names`, `evidence`, `fix`, `message`, `reading`,
 ```
 server/worker.mjs      Worker entry: routes and request guards
 lib/check.js           rules-only checker
+lib/keys.js            key generation, hashing, month helpers
+lib/access.js          key and quota checks
+lib/d1-store.js        D1 implementation of the access store
+db/schema.sql          keys and usage tables
 lib/mcp-protocol.js    transport-free MCP handling
 lib/tics.js            the fifteen-tic catalog
 lib/detect.js          regex scanner
@@ -46,7 +68,8 @@ lib/readability.js     Flesch-Kincaid grade
 lib/essay.js           essay brief text
 lib/policy.js          rewrite message builder
 test/                  node:test suite, no account needed
-wrangler.toml          Worker config
+wrangler.toml          Worker config, D1 binding
+scripts/new-key.mjs    mints one key and prints it once
 ```
 
 ## Run locally
@@ -71,15 +94,23 @@ curl -X POST https://api.plainfork.com/v1/check \
 ## Connect an agent
 
 ```bash
-claude mcp add --transport http essay-guard https://api.plainfork.com/mcp
+claude mcp add --transport http essay-guard https://api.plainfork.com/mcp \
+  -H "Authorization: Bearer $ESSAY_GUARD_KEY"
 ```
 
-The MCP endpoint is one URL. No local process, no API key yet.
+The MCP endpoint is one URL with one header. No local process.
 
 ## Deploy
 
 ```bash
 npm run deploy
+```
+
+First-time database setup:
+
+```bash
+npx wrangler@3.114.0 d1 create essay-guard
+npx wrangler@3.114.0 d1 execute essay-guard --remote --file=db/schema.sql
 ```
 
 Wrangler is pinned to `3.114.0` in `package.json`. The current 4.x release
@@ -105,7 +136,6 @@ Never commit real keys. `.env` and every `.env.*` file are ignored, except
 ## Status
 
 Deployed on Cloudflare Workers. Custom domain `api.plainfork.com` is live.
-Routes, guards, MCP protocol, 19 tests, green CI. Next: API keys and limits
-(Cloudflare D1).
+Keys and quotas run on D1. 27 tests, green CI.
 
-The API is currently open and unauthenticated. Keys land in the next milestone.
+Next: payments (Stripe) and the landing page.

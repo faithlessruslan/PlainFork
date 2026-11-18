@@ -6,3 +6,8 @@ compatibility_date = "2026-11-17"
 workers_dev = true
 
 routes = [{ pattern = "api.plainfork.com", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "essay-guard"
+database_id = "b13d59e3-1859-4e80-9c57-5181b14e9457"

@@ -1,12 +1,15 @@
 /**
  * Cloudflare Worker entry point.
  *
- * Workers run a fetch function, not a socket server. The routes and guards are
- * the same as the old Node service: health, catalog, check, and MCP.
+ * Public routes: health, service info, and the catalog.
+ * Protected routes: check and MCP. Both need Authorization: Bearer <api key>.
+ * Keys and monthly usage live in D1.
  */
 
 import { MAX_TEXT_CHARS, catalog, checkText, contractText, essayPreflightText } from '../lib/check.js'
 import { handleMessage } from '../lib/mcp-protocol.js'
+import { authorize, quotaHeaders, recordCall } from '../lib/access.js'
+import { createStore } from '../lib/d1-store.js'
 
 export const SERVICE = 'essay-guard'
 export const VERSION = '0.1.0'
@@ -17,7 +20,7 @@ const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-allow-headers': 'Content-Type, Accept, Authorization, Mcp-Session-Id, MCP-Protocol-Version',
-  'access-control-expose-headers': 'x-request-id, Mcp-Session-Id',
+  'access-control-expose-headers': 'x-request-id, Mcp-Session-Id, x-quota-limit, x-quota-remaining',
 }
 
 const MCP_DEPS = {
@@ -92,7 +95,27 @@ async function handleMcp(request) {
   return reply(response, 200, 'application/json; charset=utf-8', { 'mcp-session-id': session })
 }
 
-async function route(request) {
+/**
+ * Require a valid key with quota left, run the handler, then count the call.
+ * `env.STORE` is a test seam; production uses D1 from the binding.
+ */
+async function handleProtected(request, env, handler) {
+  const store = env.STORE ?? createStore(env.DB)
+  const auth = await authorize(request, store)
+  if (!auth.ok) {
+    return reply(auth.body, auth.status, 'application/json; charset=utf-8', auth.headers)
+  }
+  const response = await handler(request)
+  if (response.status < 400) {
+    await recordCall(store, auth.key.id, auth.month)
+    for (const [name, value] of Object.entries(quotaHeaders({ limit: auth.limit, used: auth.used + 1 }))) {
+      response.headers.set(name, value)
+    }
+  }
+  return response
+}
+
+async function route(request, env) {
   const url = new URL(request.url)
   const path = url.pathname
 
@@ -108,6 +131,7 @@ async function route(request) {
       service: SERVICE,
       version: VERSION,
       status: 'up',
+      auth: 'Bearer key on POST /v1/check and POST /mcp',
       routes: ['GET /health', 'GET /v1/tics', 'POST /v1/check', 'POST /mcp'],
     }, 200, 'application/json; charset=utf-8')
   }
@@ -115,19 +139,21 @@ async function route(request) {
     return request.method === 'GET' ? reply(catalog(), 200, 'application/json; charset=utf-8') : methodNotAllowed('GET')
   }
   if (path === '/v1/check') {
-    return request.method === 'POST' ? handleCheck(request) : methodNotAllowed('POST')
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    return handleProtected(request, env, handleCheck)
   }
   if (path === '/mcp') {
-    return request.method === 'POST' ? handleMcp(request) : methodNotAllowed('POST')
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    return handleProtected(request, env, handleMcp)
   }
   return reply({ error: { code: 'not_found', message: `No route for ${request.method} ${path}.` } }, 404, 'application/json; charset=utf-8')
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env = {}) {
     const requestId = crypto.randomUUID()
     try {
-      const response = await route(request)
+      const response = await route(request, env)
       response.headers.set('x-request-id', requestId)
       return response
     } catch (error) {
