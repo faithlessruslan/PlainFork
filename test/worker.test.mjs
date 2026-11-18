@@ -11,6 +11,9 @@ let store
 function makeStore() {
   const keys = new Map()
   const usage = new Map()
+  const bySession = new Map()
+  const bySubscription = new Map()
+  const events = new Map()
   return {
     async findKey(hash) { return keys.get(hash) ?? null },
     async getUsage(keyId, month) { return usage.get(`${keyId}:${month}`) ?? 0 },
@@ -19,6 +22,24 @@ function makeStore() {
       usage.set(name, (usage.get(name) ?? 0) + 1)
     },
     seed(hash, key) { keys.set(hash, key) },
+    async createKey(row) {
+      keys.set(row.id, row)
+      if (row.checkoutSessionId) bySession.set(row.checkoutSessionId, row)
+      if (row.stripeSubscriptionId) bySubscription.set(row.stripeSubscriptionId, row)
+    },
+    async findKeyBySession(sessionId) { return bySession.get(sessionId) ?? null },
+    async findKeyBySubscription(subscriptionId) { return bySubscription.get(subscriptionId) ?? null },
+    async updatePlan(keyId, plan, monthlyLimit) {
+      const row = [...keys.values()].find((entry) => entry.id === keyId)
+      if (row !== undefined) {
+        row.plan = plan
+        row.monthlyLimit = monthlyLimit
+      }
+    },
+    async hasEvent(eventId) { return events.has(eventId) },
+    async recordEvent(eventId, type, createdAt) { events.set(eventId, { type, createdAt }) },
+    keys,
+    events,
   }
 }
 
@@ -191,4 +212,96 @@ test('MCP rejects broken JSON', async () => {
   store = await seededStore()
   const res = await post('/mcp', '{oops', { env: { STORE: store } })
   assert.equal(res.status, 400)
+})
+
+test('GET /pricing renders the two plans with checkout links', async () => {
+  const res = await get('/pricing', {
+    STORE: await seededStore(),
+    STRIPE_LINK_STARTER: 'https://buy.stripe.com/test_starter',
+    STRIPE_LINK_TEAM: 'https://buy.stripe.com/test_team',
+  })
+  assert.equal(res.status, 200)
+  const html = await res.text()
+  assert.match(html, /\$19/)
+  assert.match(html, /\$99/)
+  assert.match(html, /buy\.stripe\.com\/test_starter/)
+})
+
+test('GET /welcome mints one key from a paid session', async () => {
+  const instance = await seededStore()
+  const session = {
+    id: 'cs_test_1',
+    status: 'complete',
+    customer: 'cus_1',
+    subscription: 'sub_1',
+    customer_details: { email: 'buyer@example.com' },
+    line_items: { data: [{ price: { id: 'price_starter_test' } }] },
+  }
+  const env = {
+    STORE: instance,
+    STRIPE_SECRET_KEY: 'sk_test_fake',
+    STRIPE_PRICE_STARTER: 'price_starter_test',
+    STRIPE_FETCH: async () => new Response(JSON.stringify(session), { status: 200 }),
+  }
+  const first = await get('/welcome?session_id=cs_test_1', env)
+  assert.equal(first.status, 200)
+  const html = await first.text()
+  assert.match(html, /tg_live_/)
+  assert.match(html, /starter/)
+  const created = [...instance.keys.values()].find((row) => row.email === 'buyer@example.com')
+  assert.equal(created.plan, 'starter')
+  assert.equal(created.monthlyLimit, 50000)
+
+  const second = await get('/welcome?session_id=cs_test_1', env)
+  assert.equal(second.status, 409)
+  assert.match(await second.text(), /already claimed/)
+})
+
+test('GET /welcome without a session id is 400', async () => {
+  const res = await get('/welcome', { STORE: await seededStore() })
+  assert.equal(res.status, 400)
+})
+
+test('webhook rejects a bad signature', async () => {
+  const res = await worker.fetch(new Request(`${BASE}/stripe/webhook`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'stripe-signature': 't=1,v1=deadbeef' },
+    body: JSON.stringify({ id: 'evt_1', type: 'ping' }),
+  }), { STORE: await seededStore(), STRIPE_WEBHOOK_SECRET: 'whsec_test_secret' })
+  assert.equal(res.status, 400)
+  assert.equal((await res.json()).error.code, 'invalid_signature')
+})
+
+test('webhook applies a subscription cancellation', async () => {
+  const { hmacHex } = await import('../lib/stripe.js')
+  const instance = await seededStore()
+  await instance.createKey({
+    id: 'key-sub',
+    keyHash: 'hash',
+    email: 'buyer@example.com',
+    plan: 'starter',
+    monthlyLimit: 50000,
+    createdAt: new Date().toISOString(),
+    stripeCustomerId: 'cus_1',
+    stripeSubscriptionId: 'sub_1',
+    checkoutSessionId: 'cs_1',
+  })
+  const payload = JSON.stringify({
+    id: 'evt_cancel_1',
+    type: 'customer.subscription.deleted',
+    data: { object: { id: 'sub_1', status: 'canceled', items: { data: [{ price: { id: 'price_starter_test' } }] } } },
+  })
+  const secret = 'whsec_test_secret'
+  const timestamp = Math.floor(Date.now() / 1000)
+  const signature = await hmacHex(secret, `${timestamp}.${payload}`)
+  const res = await worker.fetch(new Request(`${BASE}/stripe/webhook`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'stripe-signature': `t=${timestamp},v1=${signature}` },
+    body: payload,
+  }), { STORE: instance, STRIPE_WEBHOOK_SECRET: secret, STRIPE_PRICE_STARTER: 'price_starter_test' })
+  assert.equal(res.status, 200)
+  assert.equal((await res.json()).received, true)
+  const row = [...instance.keys.values()].find((entry) => entry.id === 'key-sub')
+  assert.equal(row.plan, 'free')
+  assert.equal(row.monthlyLimit, 1000)
 })

@@ -15,6 +15,9 @@ model, no token cost, a few milliseconds per check.
 | `/v1/tics` | GET | none | The catalog as JSON |
 | `/v1/check` | POST | Bearer key | Text in, verdict out |
 | `/mcp` | POST | Bearer key | MCP JSON-RPC for agents |
+| `/pricing` | GET | none | The two plans and Stripe checkout links |
+| `/welcome` | GET | none | Mints a key from a paid checkout (session_id) |
+| `/stripe/webhook` | POST | signature | Subscription updates and cancellations |
 
 ```bash
 curl -X POST https://api.plainfork.com/v1/check \
@@ -43,6 +46,29 @@ Responses carry `x-quota-limit` and `x-quota-remaining`. When the month is used
 up: 429 `quota_exceeded` with `Retry-After`. A missing key is 401 `missing_key`;
 a wrong or revoked key is 401 `invalid_key`.
 
+## Payments
+
+Stripe test mode is wired:
+
+- Starter: $19 a month, 50,000 calls.
+- Team: $99 a month, 500,000 calls.
+- `/pricing` links to Stripe Payment Links.
+- After payment, Stripe redirects to `/welcome?session_id=...`. That route
+  fetches the session, mints one key, and shows it once.
+- The webhook (`/stripe/webhook`) downgrades a key to free when its
+  subscription is cancelled or unpaid.
+- Webhook signatures are checked with HMAC-SHA256.
+
+Secrets live in the Worker, not the repo:
+
+```bash
+wrangler secret put STRIPE_SECRET_KEY
+wrangler secret put STRIPE_WEBHOOK_SECRET
+```
+
+Known limit: the key is shown on the success page. If the buyer closes that
+page, the key is lost until email delivery is added.
+
 ## Limits
 
 - Text up to 20,000 characters. Longer returns 413 `text_too_large`.
@@ -60,6 +86,9 @@ lib/keys.js            key generation, hashing, month helpers
 lib/access.js          key and quota checks
 lib/d1-store.js        D1 implementation of the access store
 db/schema.sql          keys and usage tables
+db/migrations/         Stripe columns and event table
+lib/stripe.js          webhook signature check and REST client
+lib/mint.js            mints a key for a paid checkout
 lib/mcp-protocol.js    transport-free MCP handling
 lib/tics.js            the fifteen-tic catalog
 lib/detect.js          regex scanner
@@ -136,6 +165,8 @@ Never commit real keys. `.env` and every `.env.*` file are ignored, except
 ## Status
 
 Deployed on Cloudflare Workers. Custom domain `api.plainfork.com` is live.
-Keys and quotas run on D1. 27 tests, green CI.
+Keys and quotas run on D1. Stripe test-mode checkout, key minting, and
+subscription webhooks are wired. 40 tests, green CI.
 
-Next: payments (Stripe) and the landing page.
+Next: a live end-to-end test purchase, then the landing page and email
+delivery.

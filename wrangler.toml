@@ -11,3 +11,9 @@ routes = [{ pattern = "api.plainfork.com", custom_domain = true }]
 binding = "DB"
 database_name = "essay-guard"
 database_id = "b13d59e3-1859-4e80-9c57-5181b14e9457"
+
+[vars]
+STRIPE_PRICE_STARTER = "price_1UdGBkJogiFGbGCtIzFAFOqU"
+STRIPE_PRICE_TEAM = "price_1UdGBlJogiFGbGCtnLIsgxzp"
+STRIPE_LINK_STARTER = "https://buy.stripe.com/test_8x228s3nLg0h7e63JeaIM00"
+STRIPE_LINK_TEAM = "https://buy.stripe.com/test_6oU7sM2jH4hz6a24NiaIM01"
