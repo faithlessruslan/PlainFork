@@ -14,12 +14,18 @@ import { PLANS } from '../lib/keys.js'
 import { mintKeyForSession } from '../lib/mint.js'
 import { planForPrice, stripeRequest, verifyWebhook } from '../lib/stripe.js'
 import { sendKeyEmail } from '../lib/email.js'
-import { docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, termsPage } from '../lib/site.js'
+import { docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, statusPage, termsPage } from '../lib/site.js'
 
 export const SERVICE = 'essay-guard'
 export const VERSION = '0.1.0'
 
 const MAX_BODY_BYTES = 1024 * 1024
+
+const SECURITY = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=31536000',
+}
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -47,7 +53,7 @@ function reply(body, status = 200, type = 'text/plain; charset=utf-8', extra = {
   const payload = typeof body === 'string' ? body : JSON.stringify(body)
   return new Response(payload, {
     status,
-    headers: { 'content-type': type, ...CORS, ...extra },
+    headers: { 'content-type': type, ...SECURITY, ...CORS, ...extra },
   })
 }
 
@@ -249,9 +255,33 @@ async function handleWebhook(request, env) {
   return reply({ received: true }, 200, 'application/json; charset=utf-8')
 }
 
+async function statusReport(env) {
+  const components = { API: 'operational' }
+  try {
+    if (env.DB === undefined) {
+      components.Database = 'degraded'
+    } else {
+      await env.DB.prepare('SELECT 1 AS ok').first()
+      components.Database = 'operational'
+    }
+  } catch {
+    components.Database = 'degraded'
+  }
+  components.Email = typeof env.RESEND_API_KEY === 'string' && env.RESEND_API_KEY !== '' ? 'operational' : 'degraded'
+  components.Payments = typeof env.STRIPE_SECRET_KEY === 'string' && env.STRIPE_SECRET_KEY !== '' ? 'operational' : 'degraded'
+  const ok = Object.values(components).every((state) => state === 'operational')
+  return { status: ok ? 'operational' : 'degraded', components, checked_at: new Date().toISOString() }
+}
+
 async function route(request, env) {
   const url = new URL(request.url)
   const path = url.pathname
+  if (url.hostname === 'www.plainfork.com') {
+    return new Response(null, {
+      status: 301,
+      headers: { location: `https://plainfork.com${path}${url.search}` },
+    })
+  }
 
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS })
@@ -269,8 +299,18 @@ async function route(request, env) {
       version: VERSION,
       status: 'up',
       auth: 'Bearer key on POST /v1/check and POST /mcp',
-      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /pricing', 'GET /welcome', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
+      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /status', 'GET /pricing', 'GET /welcome', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
     }, 200, 'application/json; charset=utf-8')
+  }
+  if (path === '/status') {
+    if (request.method !== 'GET') return methodNotAllowed('GET')
+    const report = await statusReport(env)
+    return statusPage(report.components, report.checked_at)
+  }
+  if (path === '/status.json') {
+    if (request.method !== 'GET') return methodNotAllowed('GET')
+    const report = await statusReport(env)
+    return reply(report, report.status === 'operational' ? 200 : 503, 'application/json; charset=utf-8')
   }
   if (path === '/docs') {
     return request.method === 'GET' ? docsPage() : methodNotAllowed('GET')

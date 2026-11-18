@@ -397,3 +397,44 @@ test('webhook checkout completion mints and emails a key once', async () => {
   assert.equal((await second.json()).duplicate, true)
   assert.equal(emails, 1)
 })
+
+test('GET /status reports all components operational', async () => {
+  const env = {
+    DB: { prepare: () => ({ first: async () => ({ ok: 1 }) }) },
+    RESEND_API_KEY: 're_test',
+    STRIPE_SECRET_KEY: 'sk_test',
+  }
+  const res = await get('/status', env)
+  assert.equal(res.status, 200)
+  const html = await res.text()
+  assert.match(html, /operational/)
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
+})
+
+test('GET /status.json returns degraded without a database or keys', async () => {
+  const res = await get('/status.json', {})
+  assert.equal(res.status, 503)
+  const body = await res.json()
+  assert.equal(body.status, 'degraded')
+  assert.equal(body.components.Database, 'degraded')
+  assert.ok(body.checked_at)
+})
+
+test('GET /status.json returns operational with everything wired', async () => {
+  const env = {
+    DB: { prepare: () => ({ first: async () => ({ ok: 1 }) }) },
+    RESEND_API_KEY: 're_test',
+    STRIPE_SECRET_KEY: 'sk_test',
+  }
+  const res = await get('/status.json', env)
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.status, 'operational')
+  assert.equal(body.components.Email, 'operational')
+})
+
+test('www redirects to the apex domain', async () => {
+  const res = await worker.fetch(new Request('https://www.plainfork.com/docs?x=1'))
+  assert.equal(res.status, 301)
+  assert.equal(res.headers.get('location'), 'https://plainfork.com/docs?x=1')
+})

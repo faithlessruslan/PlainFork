@@ -23,6 +23,8 @@ model, no token cost, a few milliseconds per check.
 | `/privacy` | GET | none | Privacy policy |
 | `/terms` | GET | none | Terms |
 | `/api` | GET | none | Service info as JSON |
+| `/status` | GET | none | Component status page |
+| `/status.json` | GET | none | Status as JSON, for uptime monitors |
 
 ```bash
 curl -X POST https://api.plainfork.com/v1/check \
@@ -77,6 +79,28 @@ wrangler secret put RESEND_API_KEY
 
 Email is sent through Resend from `hello@plainfork.com`. The sending domain is
 verified. `EMAIL_FROM` is a plain var in `wrangler.toml`.
+
+## Status and safety
+
+- `/status` and `/status.json` report API, database, email, and payments.
+  Status is `operational` or `degraded`; degraded JSON returns 503.
+- Point an uptime monitor (Better Stack, free tier) at
+  `https://api.plainfork.com/status.json` and alert when it is not 200.
+- HTML responses send `x-content-type-options: nosniff`,
+  `referrer-policy: no-referrer`, `x-frame-options: DENY`, and HSTS.
+- Request bodies and checked text are never logged. Only errors, status
+  codes, ids, sizes, and timings.
+- Backup and restore, tested:
+
+```bash
+npx wrangler@3.114.0 d1 export essay-guard --remote --output backup.sql
+sqlite3 restore.db < backup.sql
+```
+
+Store backups outside the repo. The last restore test matched row counts for
+`api_keys`, `usage`, and `stripe_events`.
+- Load test on 2026-11-18: 40 health calls, 40/40 200, p50 29 ms, p95 155 ms;
+  10 checks, 10/10 200, p50 140 ms, p95 250 ms.
 
 ## Limits
 
@@ -183,4 +207,5 @@ minted a Starter key, cancelling the subscription downgraded it to free, and a
 signed webhook minted a key and sent the email once (duplicates are ignored).
 45 tests, green CI.
 
-Next: status page, safety pass, launch.
+Next: launch. Status page, security headers, backups, and a load test are
+done. Remaining: uptime monitor and launch posts.
