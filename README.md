@@ -166,7 +166,9 @@ Never commit real keys. `.env` and every `.env.*` file are ignored, except
 
 Deployed on Cloudflare Workers. Custom domain `api.plainfork.com` is live.
 Keys and quotas run on D1. Stripe test-mode checkout, key minting, and
-subscription webhooks are wired. 40 tests, green CI.
+subscription webhooks are wired and were verified end to end: a test purchase
+minted a Starter key, and cancelling the subscription downgraded it to free.
+40 tests, green CI.
 
 Next: a live end-to-end test purchase, then the landing page and email
 delivery.
