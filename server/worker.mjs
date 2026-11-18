@@ -13,6 +13,7 @@ import { createStore } from '../lib/d1-store.js'
 import { PLANS } from '../lib/keys.js'
 import { mintKeyForSession } from '../lib/mint.js'
 import { planForPrice, stripeRequest, verifyWebhook } from '../lib/stripe.js'
+import { docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, termsPage } from '../lib/site.js'
 
 export const SERVICE = 'essay-guard'
 export const VERSION = '0.1.0'
@@ -41,43 +42,12 @@ class HttpError extends Error {
   }
 }
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
-
 function reply(body, status = 200, type = 'text/plain; charset=utf-8', extra = {}) {
   const payload = typeof body === 'string' ? body : JSON.stringify(body)
   return new Response(payload, {
     status,
     headers: { 'content-type': type, ...CORS, ...extra },
   })
-}
-
-function htmlPage(body, status = 200) {
-  const doc = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Essay Guard</title>
-<style>
-body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 16px;color:#111}
-table{border-collapse:collapse;width:100%;margin:16px 0}
-th,td{text-align:left;padding:8px 4px;border-bottom:1px solid #ddd}
-th{font-weight:600}
-a.button{display:inline-block;padding:8px 14px;background:#111;color:#fff;text-decoration:none;border-radius:6px}
-code{font:15px ui-monospace,Menlo,monospace;word-break:break-all}
-</style>
-</head>
-<body>
-${body}
-</body>
-</html>`
-  return new Response(doc, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
 }
 
 function methodNotAllowed(allow) {
@@ -143,19 +113,6 @@ async function handleProtected(request, env, handler) {
     }
   }
   return response
-}
-
-function pricingPage(env) {
-  const starter = env.STRIPE_LINK_STARTER ?? '#'
-  const team = env.STRIPE_LINK_TEAM ?? '#'
-  return htmlPage(`
-<h1>Essay Guard</h1>
-<table>
-<tr><th>Plan</th><th>Price</th><th>Calls a month</th><th></th></tr>
-<tr><td>Starter</td><td>$19</td><td>50,000</td><td><a class="button" href="${escapeHtml(starter)}">Start</a></td></tr>
-<tr><td>Team</td><td>$99</td><td>500,000</td><td><a class="button" href="${escapeHtml(team)}">Start</a></td></tr>
-</table>
-<p>API key is shown once after checkout.</p>`)
 }
 
 async function handleWelcome(request, env) {
@@ -257,14 +214,26 @@ async function route(request, env) {
     return request.method === 'GET' ? reply('ok') : methodNotAllowed('GET')
   }
   if (path === '/') {
+    return request.method === 'GET' ? landingPage(env) : methodNotAllowed('GET')
+  }
+  if (path === '/api') {
     if (request.method !== 'GET') return methodNotAllowed('GET')
     return reply({
       service: SERVICE,
       version: VERSION,
       status: 'up',
       auth: 'Bearer key on POST /v1/check and POST /mcp',
-      routes: ['GET /health', 'GET /v1/tics', 'GET /pricing', 'GET /welcome', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
+      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /pricing', 'GET /welcome', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
     }, 200, 'application/json; charset=utf-8')
+  }
+  if (path === '/docs') {
+    return request.method === 'GET' ? docsPage() : methodNotAllowed('GET')
+  }
+  if (path === '/privacy') {
+    return request.method === 'GET' ? privacyPage() : methodNotAllowed('GET')
+  }
+  if (path === '/terms') {
+    return request.method === 'GET' ? termsPage() : methodNotAllowed('GET')
   }
   if (path === '/v1/tics') {
     return request.method === 'GET' ? reply(catalog(), 200, 'application/json; charset=utf-8') : methodNotAllowed('GET')

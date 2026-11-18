@@ -18,6 +18,11 @@ model, no token cost, a few milliseconds per check.
 | `/pricing` | GET | none | The two plans and Stripe checkout links |
 | `/welcome` | GET | none | Mints a key from a paid checkout (session_id) |
 | `/stripe/webhook` | POST | signature | Subscription updates and cancellations |
+| `/` | GET | none | Landing page |
+| `/docs` | GET | none | API docs |
+| `/privacy` | GET | none | Privacy policy |
+| `/terms` | GET | none | Terms |
+| `/api` | GET | none | Service info as JSON |
 
 ```bash
 curl -X POST https://api.plainfork.com/v1/check \
@@ -89,6 +94,7 @@ db/schema.sql          keys and usage tables
 db/migrations/         Stripe columns and event table
 lib/stripe.js          webhook signature check and REST client
 lib/mint.js            mints a key for a paid checkout
+lib/site.js            landing, docs, privacy, terms, welcome HTML
 lib/mcp-protocol.js    transport-free MCP handling
 lib/tics.js            the fifteen-tic catalog
 lib/detect.js          regex scanner
@@ -164,11 +170,11 @@ Never commit real keys. `.env` and every `.env.*` file are ignored, except
 
 ## Status
 
-Deployed on Cloudflare Workers. Custom domain `api.plainfork.com` is live.
+Deployed on Cloudflare Workers. `plainfork.com` serves the site and
+`api.plainfork.com` serves the API.
 Keys and quotas run on D1. Stripe test-mode checkout, key minting, and
 subscription webhooks are wired and were verified end to end: a test purchase
 minted a Starter key, and cancelling the subscription downgraded it to free.
 40 tests, green CI.
 
-Next: a live end-to-end test purchase, then the landing page and email
-delivery.
+Next: email delivery for paid keys (waiting on Resend domain verification).

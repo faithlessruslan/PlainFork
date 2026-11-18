@@ -5,7 +5,10 @@ compatibility_date = "2026-11-17"
 # Served on the free workers.dev address until the custom domain is added.
 workers_dev = true
 
-routes = [{ pattern = "api.plainfork.com", custom_domain = true }]
+routes = [
+  { pattern = "plainfork.com", custom_domain = true },
+  { pattern = "api.plainfork.com", custom_domain = true },
+]
 
 [[d1_databases]]
 binding = "DB"

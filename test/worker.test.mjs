@@ -75,10 +75,23 @@ test('GET /health returns ok without a key', async () => {
   assert.ok(res.headers.get('x-request-id'))
 })
 
-test('GET / and /v1/tics stay public', async () => {
-  const root = await get('/')
+test('GET / serves the landing page and /api serves JSON', async () => {
+  const root = await get('/', { STRIPE_LINK_STARTER: 'https://buy.stripe.com/test_starter' })
   assert.equal(root.status, 200)
-  assert.equal((await root.json()).service, 'essay-guard')
+  const html = await root.text()
+  assert.match(html, /Essay Guard/)
+  assert.match(html, /\$19/)
+  assert.match(html, /<\/html>/)
+
+  const api = await get('/api')
+  assert.equal(api.status, 200)
+  assert.equal((await api.json()).service, 'essay-guard')
+
+  for (const path of ['/docs', '/privacy', '/terms']) {
+    const page = await get(path)
+    assert.equal(page.status, 200, path)
+    assert.match(await page.text(), /<\/html>/, path)
+  }
 
   const tics = await get('/v1/tics')
   assert.equal(tics.status, 200)
