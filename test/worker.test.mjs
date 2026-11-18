@@ -438,3 +438,18 @@ test('www redirects to the apex domain', async () => {
   assert.equal(res.status, 301)
   assert.equal(res.headers.get('location'), 'https://plainfork.com/docs?x=1')
 })
+
+test('GET /billing shows how to change a plan', async () => {
+  const res = await get('/billing')
+  assert.equal(res.status, 200)
+  const html = await res.text()
+  assert.match(html, /hello@plainfork\.com/)
+  assert.match(html, /Stripe receipt email/)
+})
+
+test('the landing page links to billing and status', async () => {
+  const res = await get('/', {})
+  const html = await res.text()
+  assert.match(html, /href="\/billing"/)
+  assert.match(html, /href="\/status"/)
+})

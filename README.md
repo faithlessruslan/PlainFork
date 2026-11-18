@@ -80,6 +80,26 @@ wrangler secret put RESEND_API_KEY
 Email is sent through Resend from `hello@plainfork.com`. The sending domain is
 verified. `EMAIL_FROM` is a plain var in `wrangler.toml`.
 
+## Billing
+
+A Stripe billing portal configuration exists (`bpc_1UdGvAJogiFGbGCtOg2noldV`)
+with cancellation, invoice history, email update, and payment method update.
+Customers change plans by emailing `hello@plainfork.com`; the page at
+`/billing` says so.
+
+To create a portal session for a customer (support task):
+
+```bash
+curl https://api.stripe.com/v1/billing_portal/sessions   -u "$STRIPE_SECRET:"   -d "customer=cus_..."   -d "configuration=bpc_1UdGvAJogiFGbGCtOg2noldV"
+```
+
+## Live mode
+
+Stripe reports `charges_enabled: false` and `details_submitted: false`, so the
+account is still test-only. Activation needs business details, a bank account,
+and tax settings in the Stripe dashboard. Then follow
+[docs/LAUNCH.md](docs/LAUNCH.md).
+
 ## Status and safety
 
 - `/status` and `/status.json` report API, database, email, and payments.
@@ -207,5 +227,6 @@ minted a Starter key, cancelling the subscription downgraded it to free, and a
 signed webhook minted a key and sent the email once (duplicates are ignored).
 45 tests, green CI.
 
-Next: launch. Status page, security headers, backups, and a load test are
-done. Remaining: uptime monitor and launch posts.
+Next: launch. Status page, security headers, backups, load test, and the billing page are
+done. 51 tests, green CI. Remaining: the uptime monitor, Stripe live-mode
+activation, and launch posts. See [docs/LAUNCH.md](docs/LAUNCH.md).
