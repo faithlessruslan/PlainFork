@@ -3,9 +3,8 @@
 Hosted prose checker and MCP server. It checks writing against fifteen
 dull-writing tics, returns evidence quotes, and gives the model a rewrite rule.
 
-The checker engine is copied from `dsh-tics-guard`. Hosted checks use
-deterministic rules only: no model runs on the server, so a check costs no
-tokens and returns in milliseconds.
+Runs on Cloudflare Workers. Hosted checks use deterministic rules only: no
+model, no token cost, a few milliseconds per check.
 
 ## Routes
 
@@ -18,7 +17,7 @@ tokens and returns in milliseconds.
 | `/mcp` | POST | MCP JSON-RPC for agents |
 
 ```bash
-curl -X POST localhost:8080/v1/check \
+curl -X POST https://api.plainfork.com/v1/check \
   -H 'content-type: application/json' \
   -d '{"text":"The system usually caches a copy for the next request."}'
 ```
@@ -37,36 +36,53 @@ The reply has `flag`, `tics`, `names`, `evidence`, `fix`, `message`, `reading`,
 ## Layout
 
 ```
-server/app.mjs       routes and request guards
-server/index.mjs     starts the listener
-lib/                 checker engine
-test/                node:test suite
-Dockerfile           image used by Fly
-.github/workflows/   CI runs node --test
+server/worker.mjs      Worker entry: routes and request guards
+lib/check.js           rules-only checker
+lib/mcp-protocol.js    transport-free MCP handling
+lib/tics.js            the fifteen-tic catalog
+lib/detect.js          regex scanner
+lib/verdict.js         deterministic verdict merge
+lib/readability.js     Flesch-Kincaid grade
+lib/essay.js           essay brief text
+lib/policy.js          rewrite message builder
+test/                  node:test suite, no account needed
+wrangler.toml          Worker config
 ```
 
 ## Run locally
 
 ```bash
-npm start
-curl localhost:8080/health
+node --test          # tests, no account needed
+npx wrangler dev     # local Worker on the workerd runtime
 ```
 
-`PORT` sets the port. Default is 8080.
-
-## Test
+## Deploy
 
 ```bash
-node --test
+npx wrangler login
+npx wrangler deploy
 ```
+
+The first deploy gives a `essay-guard.<subdomain>.workers.dev` address.
+
+Custom domain: open `wrangler.toml`, uncomment the `routes` line for
+`api.plainfork.com`, then deploy again. Workers creates the DNS record and the
+certificate because the zone is already on this account. No manual CNAME, no
+Docker, no machine to patch.
+
+## Plans and limits
+
+- Free plan: 100,000 requests a day, 10 ms CPU per request.
+- Paid plan: $5 a month, 30 s CPU, 10 million requests.
+- A 20k-character check may exceed the 10 ms CPU limit. Start free and watch
+  the Worker CPU time in the dashboard. Move to paid if requests fail.
 
 ## Secrets
 
 Never commit real keys. `.env` and every `.env.*` file are ignored, except
-`.env.example`. Local values go in `.env`; deployed values go in
-`fly secrets set`.
+`.env.example`. On Workers, secrets go in `wrangler secret put NAME`.
 
 ## Status
 
-Milestone 3 done: check, catalog, and MCP routes, request guards, 19 tests,
-green CI.
+Cloudflare Workers port done: routes, guards, MCP protocol split, 19 tests,
+green CI. Next: deploy and bind `api.plainfork.com`.
