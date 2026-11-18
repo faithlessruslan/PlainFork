@@ -76,7 +76,7 @@ test('GET /health returns ok without a key', async () => {
 })
 
 test('GET / serves the landing page and /api serves JSON', async () => {
-  const root = await get('/', { STRIPE_LINK_STARTER: 'https://buy.stripe.com/test_starter' })
+  const root = await get('/', { STRIPE_LINK_STARTER: 'https://buy.stripe.com/test_starter', CHECKOUT_LIVE: 'true' })
   assert.equal(root.status, 200)
   const html = await root.text()
   assert.match(html, /Essay Guard/)
@@ -230,6 +230,7 @@ test('MCP rejects broken JSON', async () => {
 test('GET /pricing renders the two plans with checkout links', async () => {
   const res = await get('/pricing', {
     STORE: await seededStore(),
+    CHECKOUT_LIVE: 'true',
     STRIPE_LINK_STARTER: 'https://buy.stripe.com/test_starter',
     STRIPE_LINK_TEAM: 'https://buy.stripe.com/test_team',
   })
@@ -452,4 +453,33 @@ test('the landing page links to billing and status', async () => {
   const html = await res.text()
   assert.match(html, /href="\/billing"/)
   assert.match(html, /href="\/status"/)
+})
+
+test('GET /demo serves the demo page', async () => {
+  const res = await get('/demo')
+  assert.equal(res.status, 200)
+  const html = await res.text()
+  assert.match(html, /<textarea/)
+  assert.match(html, /demo\/check/)
+})
+
+test('POST /demo/check works without a key', async () => {
+  const res = await post('/demo/check', { text: 'The system usually caches a copy for the next request.' }, { key: null })
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.flag, true)
+  assert.ok(body.names.includes('Redundant descriptor'))
+})
+
+test('POST /demo/check caps text at 2000 characters', async () => {
+  const res = await post('/demo/check', { text: 'a'.repeat(2001) }, { key: null })
+  assert.equal(res.status, 413)
+  assert.equal((await res.json()).error.code, 'text_too_large')
+})
+
+test('pricing hides checkout until live mode is on', async () => {
+  const res = await get('/', { STRIPE_LINK_STARTER: 'https://buy.stripe.com/test_starter', CHECKOUT_LIVE: 'false' })
+  const html = await res.text()
+  assert.match(html, /Coming soon/)
+  assert.equal(html.includes('buy.stripe.com'), false)
 })

@@ -17,6 +17,7 @@ database_name = "essay-guard"
 database_id = "b13d59e3-1859-4e80-9c57-5181b14e9457"
 
 [vars]
+CHECKOUT_LIVE = "false"
 EMAIL_FROM = "Essay Guard <hello@plainfork.com>"
 STRIPE_PRICE_STARTER = "price_1UdGBkJogiFGbGCtIzFAFOqU"
 STRIPE_PRICE_TEAM = "price_1UdGBlJogiFGbGCtnLIsgxzp"

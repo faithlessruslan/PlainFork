@@ -25,6 +25,8 @@ model, no token cost, a few milliseconds per check.
 | `/api` | GET | none | Service info as JSON |
 | `/status` | GET | none | Component status page |
 | `/status.json` | GET | none | Status as JSON, for uptime monitors |
+| `/demo` | GET | none | Public demo page |
+| `/demo/check` | POST | none | Demo check, 2,000 character cap |
 
 ```bash
 curl -X POST https://api.plainfork.com/v1/check \
@@ -79,6 +81,19 @@ wrangler secret put RESEND_API_KEY
 
 Email is sent through Resend from `hello@plainfork.com`. The sending domain is
 verified. `EMAIL_FROM` is a plain var in `wrangler.toml`.
+
+## Checkout gating
+
+`CHECKOUT_LIVE` in `wrangler.toml` controls the Start buttons. It is `false`
+until Stripe live mode is ready, so the pricing table shows `Coming soon` and
+no visitor can reach the test checkout. Flip it to `true` when the live links
+are in place.
+
+## Demo
+
+`https://plainfork.com/demo` checks a short text with no key. It uses the same
+engine and caps text at 2,000 characters. Good for showing the product before
+anyone signs up.
 
 ## Billing
 
@@ -227,6 +242,6 @@ minted a Starter key, cancelling the subscription downgraded it to free, and a
 signed webhook minted a key and sent the email once (duplicates are ignored).
 45 tests, green CI.
 
-Next: launch. Status page, security headers, backups, load test, and the billing page are
-done. 51 tests, green CI. Remaining: the uptime monitor, Stripe live-mode
-activation, and launch posts. See [docs/LAUNCH.md](docs/LAUNCH.md).
+Next: launch. Status page, security headers, backups, load test, billing page, and a public
+demo are done. 55 tests, green CI. Remaining: Stripe live-mode activation and
+launch. See [docs/LAUNCH.md](docs/LAUNCH.md).

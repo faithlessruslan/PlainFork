@@ -14,7 +14,7 @@ import { PLANS } from '../lib/keys.js'
 import { mintKeyForSession } from '../lib/mint.js'
 import { planForPrice, stripeRequest, verifyWebhook } from '../lib/stripe.js'
 import { sendKeyEmail } from '../lib/email.js'
-import { billingPage, docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, statusPage, termsPage } from '../lib/site.js'
+import { billingPage, demoPage, docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, statusPage, termsPage } from '../lib/site.js'
 
 export const SERVICE = 'essay-guard'
 export const VERSION = '0.1.0'
@@ -93,6 +93,14 @@ async function handleCheck(request) {
     throw new HttpError(413, 'text_too_large', `text must be at most ${MAX_TEXT_CHARS} characters.`)
   }
   return reply(checkText(payload.text), 200, 'application/json; charset=utf-8')
+}
+
+async function handleDemo(request) {
+  const payload = await readJson(request)
+  const text = typeof payload?.text === 'string' ? payload.text : ''
+  if (text.trim() === '') throw new HttpError(400, 'invalid_text', 'text is empty.')
+  if (text.length > 2000) throw new HttpError(413, 'text_too_large', 'Demo text must be at most 2000 characters.')
+  return reply(checkText(text), 200, 'application/json; charset=utf-8')
 }
 
 async function handleMcp(request) {
@@ -311,6 +319,13 @@ async function route(request, env) {
     if (request.method !== 'GET') return methodNotAllowed('GET')
     const report = await statusReport(env)
     return reply(report, report.status === 'operational' ? 200 : 503, 'application/json; charset=utf-8')
+  }
+  if (path === '/demo') {
+    return request.method === 'GET' ? demoPage() : methodNotAllowed('GET')
+  }
+  if (path === '/demo/check') {
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    return handleDemo(request)
   }
   if (path === '/billing') {
     return request.method === 'GET' ? billingPage() : methodNotAllowed('GET')
