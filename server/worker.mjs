@@ -13,6 +13,7 @@ import { createStore } from '../lib/d1-store.js'
 import { PLANS } from '../lib/keys.js'
 import { mintKeyForSession } from '../lib/mint.js'
 import { planForPrice, stripeRequest, verifyWebhook } from '../lib/stripe.js'
+import { sendKeyEmail } from '../lib/email.js'
 import { docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, termsPage } from '../lib/site.js'
 
 export const SERVICE = 'essay-guard'
@@ -115,6 +116,25 @@ async function handleProtected(request, env, handler) {
   return response
 }
 
+async function emailKey(env, { email, key, plan, limit }) {
+  if (typeof env.RESEND_API_KEY !== 'string' || env.RESEND_API_KEY === '') return 'skipped'
+  if (typeof email !== 'string' || email.trim() === '') return 'skipped'
+  try {
+    const result = await sendKeyEmail({
+      apiKey: env.RESEND_API_KEY,
+      from: env.EMAIL_FROM ?? 'Essay Guard <hello@plainfork.com>',
+      to: email,
+      key,
+      plan,
+      limit,
+      fetchImpl: env.RESEND_FETCH ?? fetch,
+    })
+    return result.ok ? 'sent' : 'failed'
+  } catch {
+    return 'failed'
+  }
+}
+
 async function handleWelcome(request, env) {
   const sessionId = new URL(request.url).searchParams.get('session_id')
   if (typeof sessionId !== 'string' || sessionId === '') {
@@ -150,12 +170,14 @@ async function handleWelcome(request, env) {
     stripeSubscriptionId: session?.subscription ?? null,
     checkoutSessionId: sessionId,
   })
+  const emailed = await emailKey(env, { email, key, plan: mapped.plan, limit: mapped.limit })
   return htmlPage(`
 <h1>API key</h1>
 <table>
 <tr><th>Key</th><td><code>${escapeHtml(key)}</code></td></tr>
 <tr><th>Plan</th><td>${escapeHtml(mapped.plan)}</td></tr>
 <tr><th>Calls a month</th><td>${mapped.limit}</td></tr>
+<tr><th>Email</th><td>${escapeHtml(emailed)}</td></tr>
 <tr><th>Status</th><td>shown once</td></tr>
 </table>`)
 }
@@ -186,6 +208,30 @@ async function handleWebhook(request, env) {
   await store.recordEvent(event.id, String(event.type ?? ''), new Date().toISOString())
 
   const type = String(event.type ?? '')
+  if (type === 'checkout.session.completed') {
+    const session = event.data?.object ?? {}
+    const existing = await store.findKeyBySession(session.id)
+    if (existing === null || existing === undefined) {
+      const amount = Number(session.amount_total)
+      const mapped = amount === 9900
+        ? { plan: 'team', limit: 500000 }
+        : amount === 1900
+          ? { plan: 'starter', limit: 50000 }
+          : null
+      if (mapped !== null) {
+        const email = session?.customer_details?.email ?? session?.customer_email ?? ''
+        const key = await mintKeyForSession(store, {
+          email,
+          plan: mapped.plan,
+          monthlyLimit: mapped.limit,
+          stripeCustomerId: session?.customer ?? null,
+          stripeSubscriptionId: session?.subscription ?? null,
+          checkoutSessionId: session.id,
+        })
+        await emailKey(env, { email, key, plan: mapped.plan, limit: mapped.limit })
+      }
+    }
+  }
   if (type === 'customer.subscription.updated' || type === 'customer.subscription.deleted') {
     const subscription = event.data?.object ?? {}
     const key = await store.findKeyBySubscription(subscription.id)

@@ -59,7 +59,10 @@ Stripe test mode is wired:
 - Team: $99 a month, 500,000 calls.
 - `/pricing` links to Stripe Payment Links.
 - After payment, Stripe redirects to `/welcome?session_id=...`. That route
-  fetches the session, mints one key, and shows it once.
+  fetches the session, mints one key, shows it once, and emails it.
+- The webhook also mints and emails the key if the buyer closes the page
+  before it loads. The checkout session id is unique, so only one key exists
+  per purchase.
 - The webhook (`/stripe/webhook`) downgrades a key to free when its
   subscription is cancelled or unpaid.
 - Webhook signatures are checked with HMAC-SHA256.
@@ -69,10 +72,11 @@ Secrets live in the Worker, not the repo:
 ```bash
 wrangler secret put STRIPE_SECRET_KEY
 wrangler secret put STRIPE_WEBHOOK_SECRET
+wrangler secret put RESEND_API_KEY
 ```
 
-Known limit: the key is shown on the success page. If the buyer closes that
-page, the key is lost until email delivery is added.
+Email is sent through Resend from `hello@plainfork.com`. The sending domain is
+verified. `EMAIL_FROM` is a plain var in `wrangler.toml`.
 
 ## Limits
 
@@ -93,6 +97,7 @@ lib/d1-store.js        D1 implementation of the access store
 db/schema.sql          keys and usage tables
 db/migrations/         Stripe columns and event table
 lib/stripe.js          webhook signature check and REST client
+lib/email.js           key email through Resend
 lib/mint.js            mints a key for a paid checkout
 lib/site.js            landing, docs, privacy, terms, welcome HTML
 lib/mcp-protocol.js    transport-free MCP handling
@@ -172,9 +177,10 @@ Never commit real keys. `.env` and every `.env.*` file are ignored, except
 
 Deployed on Cloudflare Workers. `plainfork.com` serves the site and
 `api.plainfork.com` serves the API.
-Keys and quotas run on D1. Stripe test-mode checkout, key minting, and
-subscription webhooks are wired and were verified end to end: a test purchase
-minted a Starter key, and cancelling the subscription downgraded it to free.
-40 tests, green CI.
+Keys and quotas run on D1. Stripe test-mode checkout, key minting, subscription
+webhooks, and email delivery are wired and verified end to end: a test purchase
+minted a Starter key, cancelling the subscription downgraded it to free, and a
+signed webhook minted a key and sent the email once (duplicates are ignored).
+45 tests, green CI.
 
-Next: email delivery for paid keys (waiting on Resend domain verification).
+Next: status page, safety pass, launch.

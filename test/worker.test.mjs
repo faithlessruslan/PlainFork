@@ -318,3 +318,82 @@ test('webhook applies a subscription cancellation', async () => {
   assert.equal(row.plan, 'free')
   assert.equal(row.monthlyLimit, 1000)
 })
+
+test('welcome emails the key when Resend is configured', async () => {
+  const instance = await seededStore()
+  const session = {
+    id: 'cs_test_email_1',
+    status: 'complete',
+    customer: 'cus_3',
+    subscription: 'sub_3',
+    customer_details: { email: 'buyer2@example.com' },
+    line_items: { data: [{ price: { id: 'price_starter_test' } }] },
+  }
+  let emailed
+  const env = {
+    STORE: instance,
+    STRIPE_SECRET_KEY: 'sk_test_fake',
+    STRIPE_PRICE_STARTER: 'price_starter_test',
+    STRIPE_FETCH: async () => new Response(JSON.stringify(session), { status: 200 }),
+    RESEND_API_KEY: 're_test',
+    EMAIL_FROM: 'Essay Guard <hello@plainfork.com>',
+    RESEND_FETCH: async (url, init) => {
+      emailed = JSON.parse(init.body)
+      return new Response(JSON.stringify({ id: 'email_2' }), { status: 200 })
+    },
+  }
+  const res = await get('/welcome?session_id=cs_test_email_1', env)
+  assert.equal(res.status, 200)
+  const html = await res.text()
+  assert.match(html, /sent/)
+  assert.deepEqual(emailed.to, ['buyer2@example.com'])
+  assert.match(emailed.text, /tg_live_/)
+})
+
+test('webhook checkout completion mints and emails a key once', async () => {
+  const { hmacHex } = await import('../lib/stripe.js')
+  const instance = await seededStore()
+  const secret = 'whsec_test_secret'
+  let emails = 0
+  const env = {
+    STORE: instance,
+    STRIPE_WEBHOOK_SECRET: secret,
+    RESEND_API_KEY: 're_test',
+    EMAIL_FROM: 'Essay Guard <hello@plainfork.com>',
+    RESEND_FETCH: async () => {
+      emails += 1
+      return new Response(JSON.stringify({ id: 'email_3' }), { status: 200 })
+    },
+  }
+  const payload = JSON.stringify({
+    id: 'evt_checkout_email_1',
+    type: 'checkout.session.completed',
+    data: {
+      object: {
+        id: 'cs_test_fallback_1',
+        amount_total: 1900,
+        customer: 'cus_4',
+        subscription: 'sub_4',
+        customer_details: { email: 'buyer3@example.com' },
+      },
+    },
+  })
+  const timestamp = Math.floor(Date.now() / 1000)
+  const signature = await hmacHex(secret, `${timestamp}.${payload}`)
+  const send = () => worker.fetch(new Request(`${BASE}/stripe/webhook`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'stripe-signature': `t=${timestamp},v1=${signature}` },
+    body: payload,
+  }), env)
+
+  const first = await send()
+  assert.equal(first.status, 200)
+  const created = [...instance.keys.values()].find((row) => row.checkoutSessionId === 'cs_test_fallback_1')
+  assert.equal(created.plan, 'starter')
+  assert.equal(emails, 1)
+
+  const second = await send()
+  assert.equal(second.status, 200)
+  assert.equal((await second.json()).duplicate, true)
+  assert.equal(emails, 1)
+})
