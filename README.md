@@ -56,19 +56,39 @@ node --test          # tests, no account needed
 npx wrangler dev     # local Worker on the workerd runtime
 ```
 
+## Live
+
+- https://api.plainfork.com
+- https://essay-guard.faithlessruslan.workers.dev
+
+```bash
+curl https://api.plainfork.com/health
+curl -X POST https://api.plainfork.com/v1/check \
+  -H 'content-type: application/json' \
+  -d '{"text":"The system usually caches a copy for the next request."}'
+```
+
+## Connect an agent
+
+```bash
+claude mcp add --transport http essay-guard https://api.plainfork.com/mcp
+```
+
+The MCP endpoint is one URL. No local process, no API key yet.
+
 ## Deploy
 
 ```bash
-npx wrangler login
-npx wrangler deploy
+npm run deploy
 ```
 
-The first deploy gives a `essay-guard.<subdomain>.workers.dev` address.
+Wrangler is pinned to `3.114.0` in `package.json`. The current 4.x release
+fails during deploy with a bad API path (`/workers/workers/...`). Upgrade the
+pin after that is fixed upstream.
 
-Custom domain: open `wrangler.toml`, uncomment the `routes` line for
-`api.plainfork.com`, then deploy again. Workers creates the DNS record and the
-certificate because the zone is already on this account. No manual CNAME, no
-Docker, no machine to patch.
+Custom domain: `wrangler.toml` has the `routes` line for `api.plainfork.com`
+with `custom_domain = true`. Workers creates the DNS record and certificate
+because the zone is already on this account.
 
 ## Plans and limits
 
@@ -84,5 +104,8 @@ Never commit real keys. `.env` and every `.env.*` file are ignored, except
 
 ## Status
 
-Cloudflare Workers port done: routes, guards, MCP protocol split, 19 tests,
-green CI. Next: deploy and bind `api.plainfork.com`.
+Deployed on Cloudflare Workers. Custom domain `api.plainfork.com` is live.
+Routes, guards, MCP protocol, 19 tests, green CI. Next: API keys and limits
+(Cloudflare D1).
+
+The API is currently open and unauthenticated. Keys land in the next milestone.

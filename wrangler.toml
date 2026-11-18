@@ -5,5 +5,4 @@ compatibility_date = "2026-11-17"
 # Served on the free workers.dev address until the custom domain is added.
 workers_dev = true
 
-# Uncomment after the zone is confirmed on this account:
-# routes = [{ pattern = "api.plainfork.com", custom_domain = true }]
+routes = [{ pattern = "api.plainfork.com", custom_domain = true }]

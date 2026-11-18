@@ -8,8 +8,8 @@
     "node": ">=22.19"
   },
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "npx --yes wrangler@3.114.0 dev",
+    "deploy": "npx --yes wrangler@3.114.0 deploy",
     "test": "node --test"
   }
 }
