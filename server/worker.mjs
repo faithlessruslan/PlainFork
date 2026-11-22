@@ -14,7 +14,7 @@ import { PLANS } from '../lib/keys.js'
 import { mintKeyForSession } from '../lib/mint.js'
 import { planForPrice, stripeRequest, verifyWebhook } from '../lib/stripe.js'
 import { sendKeyEmail } from '../lib/email.js'
-import { billingPage, demoPage, docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, signupPage, statusPage, termsPage } from '../lib/site.js'
+import { billingPage, connectPage, demoPage, docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, signupPage, statusPage, termsPage } from '../lib/site.js'
 
 export const SERVICE = 'essay-guard'
 export const VERSION = '0.1.0'
@@ -329,7 +329,7 @@ async function route(request, env) {
       version: VERSION,
       status: 'up',
       auth: 'Bearer key on POST /v1/check and POST /mcp',
-      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /billing', 'GET /status', 'GET /pricing', 'GET /welcome', 'GET /signup', 'GET /demo', 'POST /signup', 'POST /demo/check', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
+      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /billing', 'GET /status', 'GET /pricing', 'GET /welcome', 'GET /signup', 'GET /connect', 'GET /demo', 'POST /signup', 'POST /demo/check', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
     }, 200, 'application/json; charset=utf-8')
   }
   if (path === '/status') {
@@ -341,6 +341,9 @@ async function route(request, env) {
     if (request.method !== 'GET') return methodNotAllowed('GET')
     const report = await statusReport(env)
     return reply(report, report.status === 'operational' ? 200 : 503, 'application/json; charset=utf-8')
+  }
+  if (path === '/connect') {
+    return request.method === 'GET' ? connectPage() : methodNotAllowed('GET')
   }
   if (path === '/signup') {
     if (request.method === 'GET') return signupPage()

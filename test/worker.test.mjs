@@ -556,3 +556,18 @@ test('the landing page links to signup', async () => {
   const res = await get('/', {})
   assert.match(await res.text(), /href="\/signup"/)
 })
+
+test('GET /connect serves copy buttons for each client', async () => {
+  const res = await get('/connect')
+  assert.equal(res.status, 200)
+  const html = await res.text()
+  assert.match(html, /Copy Claude Code command/)
+  assert.match(html, /Copy Cursor config/)
+  assert.match(html, /Copy ChatGPT instructions/)
+  assert.match(html, /api\.plainfork\.com\/mcp/)
+})
+
+test('the landing page links to connect', async () => {
+  const res = await get('/', {})
+  assert.match(await res.text(), /href="\/connect"/)
+})
