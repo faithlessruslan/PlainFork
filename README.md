@@ -29,6 +29,11 @@ model, no token cost, a few milliseconds per check.
 | `/demo/check` | POST | none | Demo check, 2,000 character cap |
 | `/signup` | GET | none | Free key form |
 | `/signup` | POST | none | Mints a free key and emails it |
+| `/.well-known/oauth-protected-resource` | GET | none | OAuth resource metadata |
+| `/.well-known/oauth-authorization-server` | GET | none | OAuth server metadata |
+| `/oauth/register` | POST | none | Dynamic client registration |
+| `/oauth/authorize` | GET, POST | key in form | Consent page and code issue |
+| `/oauth/token` | POST | none | PKCE code exchange and refresh |
 
 ```bash
 curl -X POST https://api.plainfork.com/v1/check \
@@ -97,6 +102,24 @@ until Stripe live mode is ready, so the pricing table shows `Coming soon` and
 no visitor can reach the test checkout. Flip it to `true` when the live links
 are in place.
 
+## OAuth for MCP connectors
+
+MCP clients that support OAuth add `https://api.plainfork.com/mcp` by URL.
+The flow is dynamic registration, consent with an API key, PKCE S256 code
+exchange, then opaque bearer tokens.
+
+- Access tokens live 30 days; refresh tokens live 90 days. Both are stored as
+  SHA-256 hashes.
+- `/mcp` and `/v1/check` accept either a key (`tg_live_...`) or an access
+  token (`oat_...`).
+- Codes live 10 minutes and are single use.
+- Registration is open, which is normal for MCP. The consent page requires a
+  valid key and shows the client name and redirect host.
+
+```bash
+curl https://api.plainfork.com/.well-known/oauth-authorization-server
+```
+
 ## Demo
 
 `https://plainfork.com/demo` checks a short text with no key. It uses the same
@@ -162,9 +185,11 @@ lib/keys.js            key generation, hashing, month helpers
 lib/access.js          key and quota checks
 lib/d1-store.js        D1 implementation of the access store
 db/schema.sql          keys and usage tables
-db/migrations/         Stripe columns and event table
+db/migrations/         Stripe columns, event table, OAuth tables
 lib/stripe.js          webhook signature check and REST client
 lib/email.js           key email through Resend
+lib/oauth.js           OAuth metadata, PKCE, token helpers
+server/oauth.mjs       register, authorize, token endpoints
 lib/mint.js            mints a key for a paid checkout
 lib/site.js            landing, docs, privacy, terms, welcome HTML
 lib/mcp-protocol.js    transport-free MCP handling
@@ -251,5 +276,6 @@ signed webhook minted a key and sent the email once (duplicates are ignored).
 45 tests, green CI.
 
 Next: launch. Status page, security headers, backups, load test, billing page, public demo,
-and free self-serve signup are done. 61 tests, green CI. Remaining: Stripe
-live-mode activation and launch. See [docs/LAUNCH.md](docs/LAUNCH.md).
+free signup, and OAuth for MCP connectors are done. 68 tests, green CI.
+Remaining: Stripe live-mode activation and launch. See
+[docs/LAUNCH.md](docs/LAUNCH.md).

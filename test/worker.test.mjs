@@ -14,6 +14,9 @@ function makeStore() {
   const bySession = new Map()
   const bySubscription = new Map()
   const events = new Map()
+  const clients = new Map()
+  const codes = new Map()
+  const tokens = new Map()
   return {
     async findKey(hash) { return keys.get(hash) ?? null },
     async getUsage(keyId, month) { return usage.get(`${keyId}:${month}`) ?? 0 },
@@ -41,6 +44,42 @@ function makeStore() {
         row.monthlyLimit = monthlyLimit
       }
     },
+    async findKeyById(keyId) {
+      return [...keys.values()].find((row) => row.id === keyId) ?? null
+    },
+    async createClient(row) { clients.set(row.clientId, row) },
+    async findClient(clientId) { return clients.get(clientId) ?? null },
+    async createCode(row) {
+      codes.set(row.codeHash, {
+        code_hash: row.codeHash,
+        client_id: row.clientId,
+        key_id: row.keyId,
+        redirect_uri: row.redirectUri,
+        code_challenge: row.codeChallenge,
+        expires_at: row.expiresAt,
+        used_at: null,
+      })
+    },
+    async findCode(codeHash) { return codes.get(codeHash) ?? null },
+    async markCodeUsed(codeHash, usedAt) {
+      const row = codes.get(codeHash)
+      if (row !== undefined) row.used_at = usedAt
+    },
+    async createToken(row) {
+      tokens.set(row.tokenHash, {
+        token_hash: row.tokenHash,
+        refresh_hash: row.refreshHash,
+        key_id: row.keyId,
+        client_id: row.clientId,
+        created_at: row.createdAt,
+        expires_at: row.expiresAt,
+      })
+    },
+    async findToken(tokenHash) { return tokens.get(tokenHash) ?? null },
+    async findTokenByRefresh(refreshHash) {
+      return [...tokens.values()].find((row) => row.refresh_hash === refreshHash) ?? null
+    },
+    async deleteToken(tokenHash) { tokens.delete(tokenHash) },
     async hasEvent(eventId) { return events.has(eventId) },
     async recordEvent(eventId, type, createdAt) { events.set(eventId, { type, createdAt }) },
     keys,
@@ -570,4 +609,159 @@ test('GET /connect serves copy buttons for each client', async () => {
 test('the landing page links to connect', async () => {
   const res = await get('/', {})
   assert.match(await res.text(), /href="\/connect"/)
+})
+
+function base64url(bytes) {
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+async function pkcePair() {
+  const verifier = 'v'.repeat(64)
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  return { verifier, challenge: base64url(new Uint8Array(digest)) }
+}
+
+async function form(path, fields, env) {
+  return worker.fetch(new Request(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields).toString(),
+  }), env)
+}
+
+test('OAuth metadata endpoints are public', async () => {
+  const resource = await get('/.well-known/oauth-protected-resource')
+  assert.equal(resource.status, 200)
+  const rm = await resource.json()
+  assert.ok(rm.authorization_servers.includes('https://api.plainfork.com'))
+
+  const server = await get('/.well-known/oauth-authorization-server')
+  assert.equal(server.status, 200)
+  const sm = await server.json()
+  assert.equal(sm.code_challenge_methods_supported[0], 'S256')
+  assert.ok(sm.registration_endpoint.endsWith('/oauth/register'))
+})
+
+test('OAuth: register, authorize, exchange, then call MCP', async () => {
+  const instance = await seededStore()
+  const env = { STORE: instance }
+  const redirectUri = 'https://client.example/callback'
+
+  const reg = await post('/oauth/register', {
+    client_name: 'Test Client',
+    redirect_uris: [redirectUri],
+    token_endpoint_auth_method: 'none',
+  }, { env, key: null })
+  assert.equal(reg.status, 201)
+  const clientId = (await reg.json()).client_id
+  assert.match(clientId, /^client_/)
+
+  const { verifier, challenge } = await pkcePair()
+  const authorizeUrl = `/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&code_challenge=${challenge}&code_challenge_method=S256&state=xyz`
+  const page = await get(authorizeUrl, env)
+  assert.equal(page.status, 200)
+  assert.match(await page.text(), /Test Client/)
+
+  const approved = await form('/oauth/authorize', {
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    state: 'xyz',
+    key: TEST_KEY,
+  }, env)
+  assert.equal(approved.status, 302)
+  const location = new URL(approved.headers.get('location'))
+  assert.equal(location.searchParams.get('state'), 'xyz')
+  const code = location.searchParams.get('code')
+  assert.ok(code)
+
+  const tokens = await form('/oauth/token', {
+    grant_type: 'authorization_code',
+    code,
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    code_verifier: verifier,
+  }, env)
+  assert.equal(tokens.status, 200)
+  const tokenBody = await tokens.json()
+  assert.match(tokenBody.access_token, /^oat_/)
+  assert.match(tokenBody.refresh_token, /^oatr_/)
+  assert.equal(tokenBody.token_type, 'Bearer')
+
+  const mcp = await post('/mcp', {
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/list',
+    params: {},
+  }, { env, key: tokenBody.access_token })
+  assert.equal(mcp.status, 200)
+  assert.ok((await mcp.json()).result.tools.length >= 1)
+
+  const reuse = await form('/oauth/token', {
+    grant_type: 'authorization_code',
+    code,
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    code_verifier: verifier,
+  }, env)
+  assert.equal(reuse.status, 400)
+  assert.equal((await reuse.json()).error, 'invalid_grant')
+})
+
+test('OAuth: bad PKCE verifier is refused', async () => {
+  const instance = await seededStore()
+  const env = { STORE: instance }
+  const redirectUri = 'https://client.example/callback'
+  const reg = await post('/oauth/register', { client_name: 'C', redirect_uris: [redirectUri] }, { env, key: null })
+  const clientId = (await reg.json()).client_id
+  const { challenge } = await pkcePair()
+  const approved = await form('/oauth/authorize', {
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    key: TEST_KEY,
+  }, env)
+  const code = new URL(approved.headers.get('location')).searchParams.get('code')
+  const tokens = await form('/oauth/token', {
+    grant_type: 'authorization_code',
+    code,
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    code_verifier: 'wrong'.repeat(10),
+  }, env)
+  assert.equal(tokens.status, 400)
+})
+
+test('OAuth: unregistered redirect is refused', async () => {
+  const instance = await seededStore()
+  const env = { STORE: instance }
+  const reg = await post('/oauth/register', { client_name: 'C', redirect_uris: ['https://client.example/callback'] }, { env, key: null })
+  const clientId = (await reg.json()).client_id
+  const { challenge } = await pkcePair()
+  const page = await get(`/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent('https://evil.example/cb')}&response_type=code&code_challenge=${challenge}&code_challenge_method=S256`, env)
+  assert.equal(page.status, 400)
+})
+
+test('OAuth: authorize needs a valid API key', async () => {
+  const instance = await seededStore()
+  const env = { STORE: instance }
+  const redirectUri = 'https://client.example/callback'
+  const reg = await post('/oauth/register', { client_name: 'C', redirect_uris: [redirectUri] }, { env, key: null })
+  const clientId = (await reg.json()).client_id
+  const { challenge } = await pkcePair()
+  const approved = await form('/oauth/authorize', {
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    code_challenge: challenge,
+    code_challenge_method: 'S256',
+    key: 'tg_live_wrong',
+  }, env)
+  assert.equal(approved.status, 401)
 })

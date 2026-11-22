@@ -14,6 +14,7 @@ import { PLANS } from '../lib/keys.js'
 import { mintKeyForSession } from '../lib/mint.js'
 import { planForPrice, stripeRequest, verifyWebhook } from '../lib/stripe.js'
 import { sendKeyEmail } from '../lib/email.js'
+import { handleAuthorizeGet, handleAuthorizePost, handleRegister, handleToken, metadataHandlers } from './oauth.mjs'
 import { billingPage, connectPage, demoPage, docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, signupPage, statusPage, termsPage } from '../lib/site.js'
 
 export const SERVICE = 'essay-guard'
@@ -329,7 +330,7 @@ async function route(request, env) {
       version: VERSION,
       status: 'up',
       auth: 'Bearer key on POST /v1/check and POST /mcp',
-      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /billing', 'GET /status', 'GET /pricing', 'GET /welcome', 'GET /signup', 'GET /connect', 'GET /demo', 'POST /signup', 'POST /demo/check', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
+      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /billing', 'GET /status', 'GET /pricing', 'GET /welcome', 'GET /signup', 'GET /connect', 'GET /demo', 'POST /signup', 'POST /demo/check', 'GET /.well-known/oauth-protected-resource', 'POST /oauth/register', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
     }, 200, 'application/json; charset=utf-8')
   }
   if (path === '/status') {
@@ -344,6 +345,23 @@ async function route(request, env) {
   }
   if (path === '/connect') {
     return request.method === 'GET' ? connectPage() : methodNotAllowed('GET')
+  }
+  if (path === '/.well-known/oauth-protected-resource') {
+    return request.method === 'GET' ? metadataHandlers().resource() : methodNotAllowed('GET')
+  }
+  if (path === '/.well-known/oauth-authorization-server' || path === '/.well-known/openid-configuration') {
+    return request.method === 'GET' ? metadataHandlers().server() : methodNotAllowed('GET')
+  }
+  if (path === '/oauth/register') {
+    return request.method === 'POST' ? handleRegister(request, env) : methodNotAllowed('POST')
+  }
+  if (path === '/oauth/authorize') {
+    if (request.method === 'GET') return handleAuthorizeGet(request, env)
+    if (request.method === 'POST') return handleAuthorizePost(request, env)
+    return methodNotAllowed('GET')
+  }
+  if (path === '/oauth/token') {
+    return request.method === 'POST' ? handleToken(request, env) : methodNotAllowed('POST')
   }
   if (path === '/signup') {
     if (request.method === 'GET') return signupPage()
