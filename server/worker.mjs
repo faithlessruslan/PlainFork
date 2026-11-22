@@ -14,7 +14,7 @@ import { PLANS } from '../lib/keys.js'
 import { mintKeyForSession } from '../lib/mint.js'
 import { planForPrice, stripeRequest, verifyWebhook } from '../lib/stripe.js'
 import { sendKeyEmail } from '../lib/email.js'
-import { billingPage, demoPage, docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, statusPage, termsPage } from '../lib/site.js'
+import { billingPage, demoPage, docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, signupPage, statusPage, termsPage } from '../lib/site.js'
 
 export const SERVICE = 'essay-guard'
 export const VERSION = '0.1.0'
@@ -93,6 +93,28 @@ async function handleCheck(request) {
     throw new HttpError(413, 'text_too_large', `text must be at most ${MAX_TEXT_CHARS} characters.`)
   }
   return reply(checkText(payload.text), 200, 'application/json; charset=utf-8')
+}
+
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+
+async function handleSignup(request, env) {
+  if (env.SIGNUP_OPEN === 'false') {
+    throw new HttpError(403, 'signup_closed', 'Signup is closed right now.')
+  }
+  const payload = await readJson(request)
+  const raw = typeof payload?.email === 'string' ? payload.email.trim() : ''
+  if (raw === '' || raw.length > 200 || !EMAIL_RE.test(raw)) {
+    throw new HttpError(400, 'invalid_email', 'Send a valid email address.')
+  }
+  const email = raw.toLowerCase()
+  const store = env.STORE ?? createStore(env.DB)
+  const existing = await store.findKeyByEmail(email)
+  if (existing !== null && existing !== undefined) {
+    return reply({ error: { code: 'already_registered', message: 'A key already exists for this email.' } }, 409, 'application/json; charset=utf-8')
+  }
+  const key = await mintKeyForSession(store, { email, plan: 'free', monthlyLimit: PLANS.free.limit })
+  const emailed = await emailKey(env, { email, key, plan: 'free', limit: PLANS.free.limit })
+  return reply({ ok: true, plan: 'free', limit: PLANS.free.limit, emailed }, 200, 'application/json; charset=utf-8')
 }
 
 async function handleDemo(request) {
@@ -307,7 +329,7 @@ async function route(request, env) {
       version: VERSION,
       status: 'up',
       auth: 'Bearer key on POST /v1/check and POST /mcp',
-      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /billing', 'GET /status', 'GET /pricing', 'GET /welcome', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
+      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /billing', 'GET /status', 'GET /pricing', 'GET /welcome', 'GET /signup', 'GET /demo', 'POST /signup', 'POST /demo/check', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
     }, 200, 'application/json; charset=utf-8')
   }
   if (path === '/status') {
@@ -319,6 +341,11 @@ async function route(request, env) {
     if (request.method !== 'GET') return methodNotAllowed('GET')
     const report = await statusReport(env)
     return reply(report, report.status === 'operational' ? 200 : 503, 'application/json; charset=utf-8')
+  }
+  if (path === '/signup') {
+    if (request.method === 'GET') return signupPage()
+    if (request.method === 'POST') return handleSignup(request, env)
+    return methodNotAllowed('GET')
   }
   if (path === '/demo') {
     return request.method === 'GET' ? demoPage() : methodNotAllowed('GET')

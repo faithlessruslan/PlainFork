@@ -27,6 +27,11 @@ function makeStore() {
       if (row.checkoutSessionId) bySession.set(row.checkoutSessionId, row)
       if (row.stripeSubscriptionId) bySubscription.set(row.stripeSubscriptionId, row)
     },
+    async findKeyByEmail(email) {
+      const wanted = String(email ?? '').toLowerCase()
+      const matches = [...keys.values()].filter((row) => String(row.email ?? '').toLowerCase() === wanted)
+      return matches.length === 0 ? null : matches[matches.length - 1]
+    },
     async findKeyBySession(sessionId) { return bySession.get(sessionId) ?? null },
     async findKeyBySubscription(subscriptionId) { return bySubscription.get(subscriptionId) ?? null },
     async updatePlan(keyId, plan, monthlyLimit) {
@@ -482,4 +487,72 @@ test('pricing hides checkout until live mode is on', async () => {
   const html = await res.text()
   assert.match(html, /Coming soon/)
   assert.equal(html.includes('buy.stripe.com'), false)
+})
+
+async function signupEnv() {
+  const instance = await seededStore()
+  const sent = []
+  return {
+    instance,
+    sent,
+    env: {
+      STORE: instance,
+      RESEND_API_KEY: 're_test',
+      EMAIL_FROM: 'Essay Guard <hello@plainfork.com>',
+      RESEND_FETCH: async (url, init) => {
+        sent.push(JSON.parse(init.body))
+        return new Response(JSON.stringify({ id: 'email_signup' }), { status: 200 })
+      },
+    },
+  }
+}
+
+test('GET /signup serves the free key form', async () => {
+  const res = await get('/signup')
+  assert.equal(res.status, 200)
+  const html = await res.text()
+  assert.match(html, /type="email"/)
+  assert.match(html, /1,000/)
+})
+
+test('POST /signup mints a free key and emails it', async () => {
+  const { instance, sent, env } = await signupEnv()
+  const res = await post('/signup', { email: 'New.User@Example.com' }, { env, key: null })
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.emailed, 'sent')
+  const created = [...instance.keys.values()].find((row) => row.email === 'new.user@example.com')
+  assert.equal(created.plan, 'free')
+  assert.equal(created.monthlyLimit, 1000)
+  assert.equal(sent.length, 1)
+  assert.deepEqual(sent[0].to, ['new.user@example.com'])
+  assert.match(sent[0].text, /tg_live_/)
+})
+
+test('POST /signup refuses a second key for the same email', async () => {
+  const { env } = await signupEnv()
+  await post('/signup', { email: 'dup@example.com' }, { env, key: null })
+  const res = await post('/signup', { email: 'DUP@example.com' }, { env, key: null })
+  assert.equal(res.status, 409)
+  assert.equal((await res.json()).error.code, 'already_registered')
+})
+
+test('POST /signup rejects a bad email', async () => {
+  const { env } = await signupEnv()
+  for (const email of ['', 'not-an-email', 'a@b', 'x'.repeat(201) + '@example.com']) {
+    const res = await post('/signup', { email }, { env, key: null })
+    assert.equal(res.status, 400, email)
+  }
+})
+
+test('signup is closed when SIGNUP_OPEN is false', async () => {
+  const { env } = await signupEnv()
+  const res = await post('/signup', { email: 'closed@example.com' }, { env: { ...env, SIGNUP_OPEN: 'false' }, key: null })
+  assert.equal(res.status, 403)
+  assert.equal((await res.json()).error.code, 'signup_closed')
+})
+
+test('the landing page links to signup', async () => {
+  const res = await get('/', {})
+  assert.match(await res.text(), /href="\/signup"/)
 })

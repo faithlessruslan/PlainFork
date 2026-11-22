@@ -37,7 +37,9 @@ values before deploying.
 
 ## Early users
 
-1. Mint 10 free keys for people who asked. `npm run key -- email`.
+1. Share `https://plainfork.com/signup`. The form mints a free key and emails
+   it, so there is no manual step. Manual minting still works with
+   `npm run key -- email`.
 2. Ask each one to connect the MCP server:
 
 ```bash
@@ -46,6 +48,9 @@ claude mcp add --transport http essay-guard https://api.plainfork.com/mcp \
 ```
 
 3. Watch `stripe_events`, `usage`, and `/status.json` daily.
+4. Watch the signup endpoint for abuse. If it gets hit, set
+   `SIGNUP_OPEN = "false"` and deploy. A Cloudflare rate limit rule is the
+   longer-term fix.
 
 ## Launch posts
 
