@@ -26,6 +26,7 @@ test('sends the key through Resend', async () => {
   assert.equal(seen.body.from, 'Essay Guard <hello@plainfork.com>')
   assert.match(seen.body.text, /tg_live_abc/)
   assert.match(seen.body.text, /Calls a month: 50000/)
+  assert.match(seen.body.text, /connect#key=tg_live_abc/)
 })
 
 test('reports a Resend error without throwing', async () => {
