@@ -29,8 +29,8 @@ ITEMS = TYPE["items"]
 
 # Bounds of the fork art inside the 1024 square, stroke included,
 # after the centering offset below is applied.
-X0, Y0, W, H = 237.71, 85.46, 548.58, 853.08
-CENTER = "translate(-0.14 -24.02)"
+X0, Y0, W, H = 280.53, 85.74, 466.02, 912.44
+CENTER = "translate(-1.54 -29.96)"
 
 MARK = re.search(r"<g[^>]*>.*</g>", (SRC / "mark.svg").read_text(), re.S).group(0)
 
