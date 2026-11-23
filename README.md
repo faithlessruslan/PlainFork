@@ -146,6 +146,11 @@ account is still test-only. Activation needs business details, a bank account,
 and tax settings in the Stripe dashboard. Then follow
 [docs/LAUNCH.md](docs/LAUNCH.md).
 
+## Launch kit
+
+Marketing and distribution work is broken into numbered steps with a starter
+prompt for each new chat. See [docs/LAUNCH-KIT.md](docs/LAUNCH-KIT.md).
+
 ## Status and safety
 
 - `/status` and `/status.json` report API, database, email, and payments.
@@ -264,6 +269,11 @@ because the zone is already on this account.
 
 Never commit real keys. `.env` and every `.env.*` file are ignored, except
 `.env.example`. On Workers, secrets go in `wrangler secret put NAME`.
+
+## Launch kit
+
+Marketing and distribution work is broken into numbered steps with a starter
+prompt for each new chat. See [docs/LAUNCH-KIT.md](docs/LAUNCH-KIT.md).
 
 ## Status
 

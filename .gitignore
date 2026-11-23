@@ -69,3 +69,10 @@ tmp/
 .fly/
 .wrangler/
 .vercel/
+
+# Design source files (exports only)
+brand/*.ai
+brand/*.psd
+brand/*.fig
+brand/*.sketch
+brand/*.xd
