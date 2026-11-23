@@ -35,6 +35,9 @@ A three-tine fork drawn with a marker. The lines waver, the tines are uneven,
 and the handle leans a little. That is on purpose. Do not smooth it, do not
 straighten it, do not redraw it in a geometric style.
 
+- Line weights: 58 units for the tines, 72 for the head and handle, on a 1024
+  canvas. The thin line is part of the look.
+- In the lockup the fork is 1.5 times the wordmark cap height.
 - Minimum size: 24px tall for the mark, 140px wide for the full lockup.
 - Clear space: at least one tine gap on every side, about one third of the mark
   width.
