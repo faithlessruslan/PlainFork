@@ -29,19 +29,23 @@ visual parts of 4 belong to design. Steps 5, 9, and accounts need the owner.
 
 ## Step 1. Brand and design assets
 
-Owner: design. This step cannot be done by an agent.
+Owner: design. The agent builds the files to the owner's brief; only the owner
+can approve the look.
 
-Inputs: product name `Plainfork`, product name `Essay Guard`, one-line idea:
-"checks AI-written prose against fifteen dull-writing habits".
+Brand: PlainFork, a tool that simplifies language. Off-white paper, off-black
+ink, one hand-drawn fork. The guide is `brand/README.md`.
 
 Outputs, saved in `brand/`:
 
 | File | Size and format | Use |
 |---|---|---|
-| `logo.svg` | vector, transparent | site header, docs |
-| `logo-mark.svg` | vector, square | favicon source, app icon |
+| `logo.svg` | vector, transparent | site header, docs, light background |
+| `logo-paper.svg` | vector, transparent | dark background |
+| `logo-mark.svg` | vector, square | app icon source, light background |
+| `logo-mark-paper.svg` | vector, square | dark background |
 | `logo-1024.png` | 1024x1024, transparent | directory icons, social avatar |
-| `favicon-32.png` | 32x32 | browser tab |
+| `favicon.svg` | vector, square | browser tab, follows dark mode |
+| `favicon-32.png` | 32x32 | browser tab fallback |
 | `favicon-180.png` | 180x180 | iOS home screen |
 | `favicon-512.png` | 512x512 | PWA and directories |
 | `og-image.png` | 1200x630, text at least 24px | link previews |
@@ -49,12 +53,14 @@ Outputs, saved in `brand/`:
 | `screenshot-demo.png` | 1200x800, 2x if possible | directory listings |
 | `screenshot-docs.png` | 1200x800 | directory listings |
 
-Rules: high contrast, legible at 32 pixels, no fine detail, light and dark
-background versions for the mark. Keep source files (`.ai`, `.psd`, `.fig`)
+Rules: two colors only (#F7F3EA paper, #1B1916 ink), legible at 32 pixels, no
+fine detail, light and dark versions of the mark. Rebuild with
+`python3 brand/build.py`. Keep source design files (`.ai`, `.psd`, `.fig`)
 out of git.
 
-Done when: every file above exists in `brand/` and the 32px favicon reads
-clearly at actual size.
+Done when: every file above exists in `brand/`, the 32px favicon reads at actual
+size, and the owner has approved the look. The two screenshots wait for the site
+to be restyled to the brand.
 
 New chat prompt:
 
