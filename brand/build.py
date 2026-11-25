@@ -29,8 +29,8 @@ ITEMS = TYPE["items"]
 
 # Bounds of the fork art inside the 1024 square, stroke included,
 # after the centering offset below is applied.
-X0, Y0, W, H = 285.53, 90.74, 456.02, 902.44
-CENTER = "translate(-1.54 -29.96)"
+X0, Y0, W, H = 367.2, 51.2, 289.5, 921.6
+CENTER = "translate(0 0)"
 
 MARK = re.search(r"<g[^>]*>.*</g>", (SRC / "mark.svg").read_text(), re.S).group(0)
 
@@ -50,13 +50,13 @@ def mark_square(color: str = INK, bg: str | None = None) -> str:
 
 def lockup(cap: int = 100, color: str = INK) -> tuple[str, float, float]:
     """Fork plus wordmark. Returns (svg, width, height)."""
-    k = cap * 1.5 / H
+    k = cap * 1.6 / H
     art_w = W * k
     gap = cap * 0.3
     wx = art_w + gap
     wk = cap / CAP
     width = wx + ITEMS["wordmark"]["advance"] * wk
-    height = cap * 1.5
+    height = cap * 1.6
     baseline = height / 2 + cap / 2
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.2f} {height:.2f}" '
@@ -127,7 +127,7 @@ def main() -> None:
         "logo-mark-paper.svg": mark_square(PAPER),
         "favicon.svg": mark_square().replace(
             "</svg>",
-            "<style>@media (prefers-color-scheme:dark){path{stroke:#F7F3EA}}</style></svg>",
+            "<style>@media (prefers-color-scheme:dark){path{fill:#F7F3EA}}</style></svg>",
         ),
         "og-image.svg": scroll_svg(1200, 630),
         "x-banner.svg": banner_svg(),

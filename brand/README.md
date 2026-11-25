@@ -22,8 +22,8 @@ labels and captions. Do not set long copy in muted.
 
 ## Type
 
-The wordmark is Inter SemiBold, outlined to a path so it renders the same
-everywhere. Supporting text is Inter Regular. Download Inter from
+The wordmark is Inter Regular, outlined to a path so it renders the same
+everywhere. Supporting text is Inter Regular too. Download Inter from
 <https://rsms.me/inter/>, license SIL OFL 1.1.
 
 Product UI uses the system stack, so pages stay fast:
@@ -31,13 +31,18 @@ Product UI uses the system stack, so pages stay fast:
 
 ## The mark
 
-A three-tine fork drawn with a marker. The lines waver, the tines are uneven,
-and the handle leans a little. That is on purpose. Do not smooth it, do not
-straighten it, do not redraw it in a geometric style.
+A three-tine fork drawn by hand. The lines waver, the tines are uneven, and the
+handle leans a little. That is on purpose. Do not smooth it, do not straighten
+it, do not redraw it in a geometric style.
 
-- Line weights: 58 units for the tines, 72 for the head and handle, on a 1024
-  canvas. The thin line is part of the look.
-- In the lockup the fork is 1.5 times the wordmark cap height.
+The master drawing is `src/mark-source.webp`, white on dark. `tools/trace.py`
+turns it into `src/mark.svg` and thickens the stroke by 22 px in source space,
+so the fork's lines match the wordmark's stems. Change the `DILATE` value there
+to make the lines heavier or lighter, then rerun the trace and the build.
+
+- Line weight: about 8 percent of the mark height. That ratio is what matches
+  Inter Regular stems.
+- In the lockup the fork is 1.6 times the wordmark cap height.
 - Minimum size: 24px tall for the mark, 140px wide for the full lockup.
 - Clear space: at least one tine gap on every side, about one third of the mark
   width.
@@ -46,8 +51,8 @@ straighten it, do not redraw it in a geometric style.
 
 | File | Size | Use |
 |---|---|---|
-| `logo.svg` | 760x170 | header, docs, light background |
-| `logo-paper.svg` | 760x170 | dark background |
+| `logo.svg` | 684x160 | header, docs, light background |
+| `logo-paper.svg` | 684x160 | dark background |
 | `logo-mark.svg` | 1024 square | app icon source, light background |
 | `logo-mark-paper.svg` | 1024 square | dark background |
 | `logo-1024.png` | 1024x1024 | directory icons, social avatar |
@@ -68,11 +73,13 @@ site is restyled to this brand.
 ## Rebuild
 
 ```bash
-python3 brand/build.py
+python3 brand/tools/trace.py   # drawing -> src/mark.svg
+python3 brand/build.py         # SVG set and PNG exports
 ```
 
-This rewrites the SVG files and renders the PNGs with headless Chrome. It needs
-Chrome at `/Applications/Google Chrome.app` and nothing else.
+The build rewrites the SVG files and renders the PNGs with headless Chrome. It
+needs Chrome at `/Applications/Google Chrome.app`. The trace step also needs
+`numpy`, `Pillow`, and `potracer`.
 
 To change the wordmark text, first regenerate the outlined paths:
 

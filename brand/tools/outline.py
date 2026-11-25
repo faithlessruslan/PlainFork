@@ -20,7 +20,7 @@ OUT = HERE.parent / "src" / "type.json"
 SIZE = 1000
 
 ITEMS = {
-    "wordmark": ("SemiBold", "PlainFork"),
+    "wordmark": ("Regular", "PlainFork"),
     "tagline": ("Regular", "A tool to simplify language."),
     "url": ("Regular", "plainfork.com"),
 }
