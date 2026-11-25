@@ -4,9 +4,8 @@
 Input:  src/mark-source.webp, the hand-drawn fork (white on dark).
 Output: src/mark.svg, a single filled path on a 1024 square, centered.
 
-The drawing's lines are thinner than the wordmark stems, so the mask is
-dilated before tracing: that thickens the stroke evenly and keeps the
-hand-drawn wobble in the outline.
+The drawing is traced as it is. DILATE can add a little even weight for
+small sizes, but 0 keeps the master as drawn.
 """
 import subprocess
 import sys
@@ -21,7 +20,7 @@ SRC = BRAND / "src"
 INK = "#1B1916"
 CANVAS = 1024
 FILL = 0.90  # art height as a share of the canvas
-DILATE = 11  # pixels, source space; +22 px on the stroke width
+DILATE = 0   # optional extra weight, in source pixels; 0 keeps the drawing as drawn
 
 
 def bbox(curve):

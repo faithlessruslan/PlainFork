@@ -36,12 +36,11 @@ handle leans a little. That is on purpose. Do not smooth it, do not straighten
 it, do not redraw it in a geometric style.
 
 The master drawing is `src/mark-source.webp`, white on dark. `tools/trace.py`
-turns it into `src/mark.svg` and thickens the stroke by 22 px in source space,
-so the fork's lines match the wordmark's stems. Change the `DILATE` value there
-to make the lines heavier or lighter, then rerun the trace and the build.
+turns it into `src/mark.svg` and keeps the line exactly as drawn. The `DILATE`
+value there defaults to 0; raising it adds even weight for small sizes.
 
-- Line weight: about 8 percent of the mark height. That ratio is what matches
-  Inter Regular stems.
+- Line weight: about 4 percent of the mark height. The fine pen line is part of
+  the look, so it stays thinner than the wordmark stems.
 - In the lockup the fork is 1.6 times the wordmark cap height.
 - Minimum size: 24px tall for the mark, 140px wide for the full lockup.
 - Clear space: at least one tine gap on every side, about one third of the mark
