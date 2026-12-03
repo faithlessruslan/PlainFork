@@ -50,15 +50,14 @@ installed the package at version 1.0.0.
 
 ## Reviewer access
 
-The reviewer key is `~/.config/plainfork/reviewer-key` (mode 600). It is a free
-plan key for `reviewer@plainfork.com` with 1,000 checks a month. Do not add it
-to the ZIP, the repo, or a chat message.
+A free-plan demo key for `reviewer@plainfork.com` (1,000 checks a month) is
+stored outside the repo. Do not add it to the ZIP, the repo, or a chat message.
 
 In **Review details**, say:
 
 > PlainFork uses OAuth. The consent screen asks for an API key because an
-> account has no password. Paste the demo key below on that screen and select
-> Approve. No email link or second factor is needed.
+> account has no password. Paste the demo key on that screen and select Approve.
+> No email link or second factor is needed.
 
 Revoke the key from the account page after the review if you want.
 
