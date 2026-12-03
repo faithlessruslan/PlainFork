@@ -40,9 +40,11 @@ query a second time.
 Every reply carries a Flesch-Kincaid reading grade and a rewrite message that a
 model can follow.
 
-<img width="800" alt="The PlainFork landing page" src="docs/screenshot.png">
+<p align="center">
+  <img width="640" alt="A flagged draft and its plain rewrite in the PlainFork proof panel" src="docs/images/proof-card.png">
+</p>
 
-&nbsp;
+<p align="center"><sub>The proof panel: a flagged draft and the plain rewrite.</sub></p>
 
 ## The tools
 
