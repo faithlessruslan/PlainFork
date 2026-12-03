@@ -54,6 +54,7 @@ import {
   privacyPage,
   signupPage,
   statusPage,
+  supportPage,
   termsPage,
   welcomePage,
 } from '../lib/site.js'
@@ -628,6 +629,10 @@ async function route(request, env) {
   if (path === '/health') {
     return request.method === 'GET' ? reply('ok') : methodNotAllowed('GET')
   }
+  if (path === '/.well-known/openai-apps-challenge') {
+    const token = typeof env.OPENAI_APPS_CHALLENGE === 'string' ? env.OPENAI_APPS_CHALLENGE : ''
+    return token === '' ? reply('not configured', 404) : reply(token)
+  }
   if (path === '/') {
     return request.method === 'GET' ? landingPage(env) : methodNotAllowed('GET')
   }
@@ -644,6 +649,7 @@ async function route(request, env) {
           'GET /v1/tics',
           'GET /api',
           'GET /docs',
+          'GET /support',
           'GET /billing',
           'GET /status',
           'GET /pricing',
@@ -774,6 +780,9 @@ async function route(request, env) {
   }
   if (path === '/docs') {
     return request.method === 'GET' ? docsPage() : methodNotAllowed('GET')
+  }
+  if (path === '/support') {
+    return request.method === 'GET' ? supportPage() : methodNotAllowed('GET')
   }
   if (path === '/privacy') {
     return request.method === 'GET' ? privacyPage() : methodNotAllowed('GET')

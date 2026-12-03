@@ -233,6 +233,36 @@ test('GET /health returns ok without a key', async () => {
   assert.ok(res.headers.get('x-request-id'))
 })
 
+test('the OpenAI domain challenge answers when configured', async () => {
+  const configured = await get('/.well-known/openai-apps-challenge', {
+    OPENAI_APPS_CHALLENGE: 'challenge-token',
+  })
+  assert.equal(configured.status, 200)
+  assert.equal(await configured.text(), 'challenge-token')
+
+  const missing = await get('/.well-known/openai-apps-challenge')
+  assert.equal(missing.status, 404)
+})
+
+test('MCP tools are read-only and check_prose takes text only', async () => {
+  store = await seededStore()
+  const res = await post(
+    '/mcp',
+    { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} },
+    { env: { STORE: store } },
+  )
+  assert.equal(res.status, 200)
+  const tools = (await res.json()).result.tools
+  assert.equal(tools.length, 4)
+  for (const tool of tools) {
+    assert.equal(tool.annotations.readOnlyHint, true, tool.name)
+    assert.equal(tool.annotations.destructiveHint, false, tool.name)
+    assert.equal(tool.annotations.openWorldHint, false, tool.name)
+  }
+  const check = tools.find((tool) => tool.name === 'check_prose')
+  assert.deepEqual(Object.keys(check.inputSchema.properties), ['text'])
+})
+
 test('GET / serves the landing page and /api serves JSON', async () => {
   const root = await get('/', {
     STRIPE_LINK_STARTER: 'https://buy.stripe.com/test_starter',
@@ -248,7 +278,7 @@ test('GET / serves the landing page and /api serves JSON', async () => {
   assert.equal(api.status, 200)
   assert.equal((await api.json()).service, 'plainfork')
 
-  for (const path of ['/docs', '/privacy', '/terms']) {
+  for (const path of ['/docs', '/privacy', '/terms', '/support']) {
     const page = await get(path)
     assert.equal(page.status, 200, path)
     const text = await page.text()

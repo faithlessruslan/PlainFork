@@ -4,21 +4,23 @@ Reference detail for the Worker. The README covers the parts most people need.
 
 ## Public routes
 
-| Route          | Method | Job                                        |
-| -------------- | ------ | ------------------------------------------ |
-| `/`            | GET    | Landing page                               |
-| `/health`      | GET    | Returns `ok`                               |
-| `/api`         | GET    | Service info as JSON                       |
-| `/docs`        | GET    | API docs                                   |
-| `/privacy`     | GET    | Privacy policy                             |
-| `/terms`       | GET    | Terms                                      |
-| `/pricing`     | GET    | Plans and checkout links                   |
-| `/welcome`     | GET    | Mints a key from a checkout (`session_id`) |
-| `/status`      | GET    | Component status page                      |
-| `/status.json` | GET    | Status as JSON, for uptime monitors        |
-| `/demo`        | GET    | Public demo page                           |
-| `/demo/check`  | POST   | Demo check, 2,000 character cap            |
-| `/v1/tics`     | GET    | The catalog as JSON                        |
+| Route                                | Method | Job                                         |
+| ------------------------------------ | ------ | ------------------------------------------- |
+| `/`                                  | GET    | Landing page                                |
+| `/health`                            | GET    | Returns `ok`                                |
+| `/api`                               | GET    | Service info as JSON                        |
+| `/docs`                              | GET    | API docs                                    |
+| `/privacy`                           | GET    | Privacy policy                              |
+| `/terms`                             | GET    | Terms                                       |
+| `/support`                           | GET    | Support and contact                         |
+| `/.well-known/openai-apps-challenge` | GET    | OpenAI plugin domain check, when configured |
+| `/pricing`                           | GET    | Plans and checkout links                    |
+| `/welcome`                           | GET    | Mints a key from a checkout (`session_id`)  |
+| `/status`                            | GET    | Component status page                       |
+| `/status.json`                       | GET    | Status as JSON, for uptime monitors         |
+| `/demo`                              | GET    | Public demo page                            |
+| `/demo/check`                        | POST   | Demo check, 2,000 character cap             |
+| `/v1/tics`                           | GET    | The catalog as JSON                         |
 
 ## Checker routes
 

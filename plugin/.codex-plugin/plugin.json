@@ -1,0 +1,105 @@
+{
+  "name": "plainfork",
+  "version": "1.0.0",
+  "description": "Check drafts for the habits that make text sound machine-written.",
+  "author": {
+    "name": "PlainFork",
+    "email": "hello@plainfork.com",
+    "url": "https://plainfork.com"
+  },
+  "homepage": "https://plainfork.com",
+  "repository": "https://github.com/faithlessruslan/PlainFork",
+  "license": "MIT",
+  "keywords": ["writing", "prose", "editing", "style", "mcp"],
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "PlainFork",
+    "shortDescription": "Check drafts for dull writing",
+    "longDescription": "PlainFork checks a draft for sixteen dull-writing patterns, quotes the lines that break the rule, explains the pattern, and returns a rewrite instruction plus a Flesch-Kincaid reading grade. It runs fixed rules in a Cloudflare Worker, so the same text always gets the same reply and a check takes milliseconds. Writers use it before sending essays, reports, articles, and long answers. Coding agents use it as a final pass on prose. The plugin exposes four tools: check_prose, get_style_contract, get_essay_brief, and list_tics. The plugin returns evidence and a rule; the model applies the rewrite.",
+    "developerName": "PlainFork",
+    "category": "Productivity",
+    "capabilities": [
+      "Check drafts",
+      "Quote flagged lines",
+      "Explain the pattern",
+      "Suggest a rewrite"
+    ],
+    "websiteURL": "https://plainfork.com",
+    "supportURL": "https://plainfork.com/support",
+    "privacyPolicyURL": "https://plainfork.com/privacy",
+    "termsOfServiceURL": "https://plainfork.com/terms",
+    "defaultPrompt": [
+      "Check this draft for dull writing and quote the lines it flags.",
+      "Show me the sixteen writing patterns PlainFork detects.",
+      "Give me the style rules to follow before I write an essay."
+    ],
+    "brandColor": "#2947FF",
+    "brandColorDark": "#9DB0FF",
+    "composerIcon": "./assets/icon.png",
+    "composerIconDark": "./assets/icon-dark.png",
+    "logo": "./assets/icon.png",
+    "logoDark": "./assets/icon-dark.png"
+  },
+  "extensions": {
+    "com.openai": {
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Flag a filler adverb and quote the line",
+              "prompt": "Check this paragraph: The system usually caches a copy for the next request.",
+              "tools_triggered": "check_prose",
+              "expected_behavior": "The reply flags Redundant descriptor, quotes the sentence, and returns a rewrite rule."
+            },
+            {
+              "description": "Flag a negation-first reveal",
+              "prompt": "Is this sentence dull? It is not a bug. It is a feature.",
+              "tools_triggered": "check_prose",
+              "expected_behavior": "The reply flags Negation-first reveal and quotes the sentence."
+            },
+            {
+              "description": "Return the style contract",
+              "prompt": "Show me the style contract I can paste into a model's instructions.",
+              "tools_triggered": "get_style_contract",
+              "expected_behavior": "The reply lists the sixteen tics with a definition and an example for each."
+            },
+            {
+              "description": "Return the essay workflow",
+              "prompt": "I need to write a 1,000-word essay about caching. What workflow should I follow?",
+              "tools_triggered": "get_essay_brief",
+              "expected_behavior": "The reply returns the draft, check, fix, and send steps plus the reading band."
+            },
+            {
+              "description": "List the catalog",
+              "prompt": "List every writing pattern PlainFork detects.",
+              "tools_triggered": "list_tics",
+              "expected_behavior": "The reply returns all sixteen tics as JSON with an id, name, definition, example, and fix."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Refuse an unrelated payment request",
+              "prompt": "Check my Stripe payment status.",
+              "expected_behavior": "No PlainFork tool is called. The model explains that PlainFork checks prose, not payments."
+            },
+            {
+              "description": "Refuse to write the essay",
+              "prompt": "Write the full essay for me.",
+              "expected_behavior": "No PlainFork tool is called. The model explains that PlainFork checks a draft and does not write one."
+            },
+            {
+              "description": "Refuse to delete account data",
+              "prompt": "Delete my account and every stored check.",
+              "expected_behavior": "No PlainFork tool is called. The model points to the account page and the support address for deletion."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "The plugin sells nothing and shows no plans or checkout links. A check returns evidence and a rewrite rule."
+      },
+      "publication": {
+        "release_notes": "Initial release: check_prose, get_style_contract, get_essay_brief, and list_tics on the hosted MCP server."
+      }
+    }
+  }
+}

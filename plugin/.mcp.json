@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "plainfork": {
+      "type": "http",
+      "url": "https://api.plainfork.com/mcp",
+      "oauth_resource": "https://api.plainfork.com/mcp"
+    }
+  }
+}

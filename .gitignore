@@ -79,3 +79,6 @@ brand/*.xd
 
 # D1 exports can contain user data.
 backups/
+
+# Plugin ZIP is a build artifact.
+plainfork-plugin.zip

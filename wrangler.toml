@@ -23,6 +23,8 @@ database_id = "b13d59e3-1859-4e80-9c57-5181b14e9457"
 
 [vars]
 SITE_ORIGIN = "https://plainfork.com"
+# Plain text token from the OpenAI plugin portal domain check.
+OPENAI_APPS_CHALLENGE = ""
 SIGNUP_OPEN = "true"
 CHECKOUT_LIVE = "false"
 EMAIL_FROM = "PlainFork <boarding@plainfork.com>"
