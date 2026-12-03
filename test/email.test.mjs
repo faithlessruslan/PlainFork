@@ -11,11 +11,10 @@ test('sends the key through Resend', async () => {
   }
   const result = await sendKeyEmail({
     apiKey: 're_test',
-    from: 'Essay Guard <hello@plainfork.com>',
+    from: 'PlainFork <boarding@plainfork.com>',
     to: 'buyer@example.com',
     key: 'tg_live_abc',
     plan: 'starter',
-    limit: 50000,
     fetchImpl,
   })
   assert.equal(result.ok, true)
@@ -23,21 +22,25 @@ test('sends the key through Resend', async () => {
   assert.equal(seen.url, 'https://api.resend.com/emails')
   assert.equal(seen.init.headers.authorization, 'Bearer re_test')
   assert.deepEqual(seen.body.to, ['buyer@example.com'])
-  assert.equal(seen.body.from, 'Essay Guard <hello@plainfork.com>')
+  assert.equal(seen.body.from, 'PlainFork <boarding@plainfork.com>')
+  assert.equal(seen.body.reply_to, 'hello@plainfork.com')
+  assert.equal(seen.body.subject, 'Your PlainFork API key')
+  assert.match(seen.body.text, /^PlainFork\n\nYour key\./)
   assert.match(seen.body.text, /tg_live_abc/)
-  assert.match(seen.body.text, /Calls a month: 50000/)
+  assert.doesNotMatch(seen.body.text, /Calls a month/)
   assert.match(seen.body.text, /connect#key=tg_live_abc/)
+  assert.match(seen.body.html, /tg_live_abc/)
+  assert.match(seen.body.html, /Open connect/)
 })
 
 test('reports a Resend error without throwing', async () => {
   const fetchImpl = async () => new Response(JSON.stringify({ message: 'domain not verified' }), { status: 403 })
   const result = await sendKeyEmail({
     apiKey: 're_test',
-    from: 'Essay Guard <hello@plainfork.com>',
+    from: 'PlainFork <boarding@plainfork.com>',
     to: 'buyer@example.com',
     key: 'tg_live_abc',
     plan: 'starter',
-    limit: 50000,
     fetchImpl,
   })
   assert.equal(result.ok, false)
@@ -45,6 +48,6 @@ test('reports a Resend error without throwing', async () => {
 })
 
 test('skips without a key or a recipient', async () => {
-  assert.equal((await sendKeyEmail({ apiKey: '', from: 'x', to: 'a@b.c', key: 'k', plan: 'free', limit: 1 })).ok, false)
-  assert.equal((await sendKeyEmail({ apiKey: 're_x', from: 'x', to: '', key: 'k', plan: 'free', limit: 1 })).ok, false)
+  assert.equal((await sendKeyEmail({ apiKey: '', from: 'x', to: 'a@b.c', key: 'k', plan: 'free' })).ok, false)
+  assert.equal((await sendKeyEmail({ apiKey: 're_x', from: 'x', to: '', key: 'k', plan: 'free' })).ok, false)
 })

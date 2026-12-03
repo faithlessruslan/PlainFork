@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlainFork — Make it plain.</title>
+<meta name="description" content="A plain-writing check for drafts. Fifteen patterns, one pass.">
+<meta name="theme-color" content="#F7F8FC">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PlainFork — Make it plain.">
+<meta property="og:description" content="A plain-writing check for drafts. Fifteen patterns, one pass.">
+<meta property="og:image" content="assets/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/inter-normal-400_600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/plexmono-normal-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<script>document.documentElement.classList.add('js');</script>
+<noscript><style>.reveal{opacity:1;transform:none}</style></noscript>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head" id="site-head">
+  <div class="wrap head-in">
+    <a class="brand" href="#top" aria-label="PlainFork home">
+      <img src="assets/logo.svg" alt="" width="679" height="160">
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#check">Check</a>
+      <a href="#patterns">Patterns</a>
+      <a href="#connect">Connect</a>
+      <a href="#pricing">Pricing</a>
+      <a href="https://plainfork.com/docs">Docs</a>
+    </nav>
+    <a class="btn btn-blue head-cta" href="https://plainfork.com/signup">Get a key<span class="arr" aria-hidden="true"></span></a>
+    <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open menu">
+      <span></span><span></span>
+    </button>
+  </div>
+  <div class="mobile-nav" id="mobile-nav" hidden>
+    <a href="#check">Check</a>
+    <a href="#patterns">Patterns</a>
+    <a href="#connect">Connect</a>
+    <a href="#pricing">Pricing</a>
+    <a href="https://plainfork.com/docs">Docs</a>
+    <a class="btn btn-blue" href="https://plainfork.com/signup">Get a key<span class="arr" aria-hidden="true"></span></a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow hero-eyebrow"><span class="spark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/></svg></span>PlainFork / writing check</p>
+        <h1 class="hero-title">Make it<br><span class="mark-word">plain.</span></h1>
+        <p class="hero-line">Fifteen patterns. One pass.</p>
+        <div class="cta-row">
+          <a class="btn btn-blue" href="https://plainfork.com/demo">Try the check<span class="arr" aria-hidden="true"></span></a>
+          <a class="btn btn-outline" href="https://plainfork.com/signup">Get a free key<span class="arr" aria-hidden="true"></span></a>
+        </div>
+        <ul class="hero-facts">
+          <li><strong>15</strong><span>patterns</span></li>
+          <li><strong>20k</strong><span>characters</span></li>
+          <li><strong>1<span class="unit">ms</span></strong><span>response</span></li>
+          <li><strong>0</strong><span>models on server</span></li>
+        </ul>
+      </div>
+
+      <div class="hero-art">
+        <div class="orb-wrap" aria-hidden="true">
+          <span class="orb"></span>
+          <span class="ring ring-a"></span>
+          <span class="ring ring-b"></span>
+          <span class="ring ring-c"></span>
+        </div>
+
+        <article class="proof-card" aria-label="Example PlainFork check">
+          <div class="card-bar">
+            <span class="card-id"><span class="pulse" aria-hidden="true"></span>Proof / 01</span>
+            <span class="card-ms">1 ms</span>
+          </div>
+          <span class="card-count">1 flag</span>
+          <div class="card-body">
+            <p class="card-label">Draft</p>
+            <p class="card-line draft-line"><span class="cut">It is not a bug.</span> It is a feature.</p>
+            <p class="card-note"><span class="spark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/></svg></span>Negation-first reveal</p>
+            <div class="plain-block">
+              <p class="card-label card-label-plain">Plain</p>
+              <p class="card-line plain-line">It is a feature.<span class="tick" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 10.5l4.4 4.4L17 5.5"/></svg></span></p>
+            </div>
+          </div>
+          <div class="card-foot">
+            <span>15 patterns</span>
+            <span>API + MCP</span>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section proof-section" id="check">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="eyebrow reveal">01 / The proof</p>
+        <h2 class="reveal">One draft.<br><em>Two readings.</em></h2>
+      </header>
+
+      <div class="proof-panel reveal">
+        <div class="panel-bar">
+          <span class="panel-file"><span class="pulse" aria-hidden="true"></span>draft-01.txt</span>
+          <span class="panel-meta">1 flag</span>
+          <span class="panel-meta panel-ms">1 ms</span>
+        </div>
+        <div class="panel-body">
+          <div class="panel-col panel-draft">
+            <p class="panel-label">Draft</p>
+            <p class="panel-text">The system <span class="mark">usually</span> caches a copy for the next request.</p>
+            <p class="panel-flag"><span class="spark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/></svg></span>01 / Redundant descriptor</p>
+          </div>
+          <div class="panel-col panel-plain">
+            <p class="panel-label panel-label-plain">Plain</p>
+            <p class="panel-text">The system caches a copy for the next request.<span class="tick" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 10.5l4.4 4.4L17 5.5"/></svg></span></p>
+            <p class="panel-flag panel-flag-clean"><span class="tick tick-small" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 10.5l4.4 4.4L17 5.5"/></svg></span>Clean</p>
+          </div>
+        </div>
+        <div class="panel-foot">
+          <div class="chips">
+            <span class="chip">Redundant descriptor</span>
+            <span class="chip">1 ms</span>
+          </div>
+          <a class="text-link" href="https://plainfork.com/demo">Open the demo<span class="arr" aria-hidden="true"></span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section patterns" id="patterns">
+    <div class="wrap">
+      <header class="section-head patterns-head">
+        <p class="eyebrow reveal">02 / The index</p>
+        <h2 class="reveal">Fifteen<br><em>habits.</em></h2>
+      </header>
+      <ol class="pattern-list reveal">
+        <li><span class="p-num">01</span><span class="p-name">Negation-first reveal</span></li>
+        <li><span class="p-num">02</span><span class="p-name">Significance designation</span></li>
+        <li><span class="p-num">03</span><span class="p-name">Abstraction agency</span></li>
+        <li><span class="p-num">04</span><span class="p-name">Deferred noun</span></li>
+        <li><span class="p-num">05</span><span class="p-name">Coy or thesis-shaped header</span></li>
+        <li><span class="p-num">06</span><span class="p-name">Aphoristic closer</span></li>
+        <li><span class="p-num">07</span><span class="p-name">Straw-man knockdown</span></li>
+        <li><span class="p-num">08</span><span class="p-name">Fragment cadence</span></li>
+        <li><span class="p-num">09</span><span class="p-name">Dressed metaphor</span></li>
+        <li><span class="p-num">10</span><span class="p-name">Label-first framing</span></li>
+        <li><span class="p-num">11</span><span class="p-name">Commentary echo</span></li>
+        <li><span class="p-num">12</span><span class="p-name">Guidance voice</span></li>
+        <li><span class="p-num">13</span><span class="p-name">Analogy scene</span></li>
+        <li><span class="p-num">14</span><span class="p-name">Redundant descriptor</span></li>
+        <li><span class="p-num">15</span><span class="p-name">Comma-chained sequence</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section connect" id="connect">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="eyebrow reveal">03 / Connect</p>
+        <h2 class="reveal">Two ways<br><em>in.</em></h2>
+      </header>
+
+      <div class="connect-grid">
+        <div class="modes reveal">
+          <button class="mode is-active" type="button" data-mode="api" aria-pressed="true">
+            <span class="mode-num">01</span>
+            <span class="mode-name">API</span>
+            <span class="mode-meta">POST /v1/check</span>
+          </button>
+          <button class="mode" type="button" data-mode="mcp" aria-pressed="false">
+            <span class="mode-num">02</span>
+            <span class="mode-name">MCP</span>
+            <span class="mode-meta">api.plainfork.com/mcp</span>
+          </button>
+        </div>
+
+        <div class="code-card reveal">
+          <div class="code-head">
+            <span class="code-title" id="code-title">POST /v1/check</span>
+            <button class="copy-btn" id="copy-btn" type="button" aria-live="polite">Copy</button>
+          </div>
+          <pre id="snippet" role="group" tabindex="0" aria-label="API example"><code><span class="c-dim">curl</span> https://api.plainfork.com/v1/check \
+  -H <span class="c-str">"Authorization: Bearer tg_live_..."</span> \
+  -d <span class="c-str">'{"text":"The system usually caches."}'</span></code></pre>
+          <div class="code-foot">
+            <span class="tag">JSON</span>
+            <span class="code-note">1 ms</span>
+          </div>
+        </div>
+      </div>
+      <div class="connect-cta reveal"><a class="btn btn-blue" href="/connect">Connect a client<span class="arr" aria-hidden="true"></span></a></div>
+    </div>
+  </section>
+
+  <section class="section pricing" id="pricing">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="eyebrow reveal">04 / Pricing</p>
+        <h2 class="reveal">Priced by<br><em>checks.</em></h2>
+      </header>
+
+      <div class="included reveal">
+        <span>All plans</span>
+        <span>15 patterns</span>
+        <span>20k characters</span>
+        <span>API + MCP</span>
+      </div>
+
+      <div class="plans reveal">
+        <article class="plan">
+          <div class="plan-top">
+            <h3>Free</h3>
+            <p class="price"><span class="currency">$</span>0</p>
+            <p class="per">per month</p>
+          </div>
+          <a class="btn btn-blue" href="https://plainfork.com/signup">Get a key<span class="arr" aria-hidden="true"></span></a>
+        </article>
+        <article class="plan plan-featured">
+          <div class="plan-top">
+            <h3>Starter</h3>
+            <p class="price"><span class="currency">$</span>19</p>
+            <p class="per">per month</p>
+          </div>
+          <span class="btn btn-off">Coming soon</span>
+        </article>
+        <article class="plan">
+          <div class="plan-top">
+            <h3>Team</h3>
+            <p class="price"><span class="currency">$</span>99</p>
+            <p class="per">per month</p>
+          </div>
+          <span class="btn btn-off">Coming soon</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing">
+    <div class="closing-orb" aria-hidden="true">
+      <span class="closing-disc"></span>
+      <span class="closing-ring closing-ring-a"></span>
+      <span class="closing-ring closing-ring-b"></span>
+    </div>
+    <div class="wrap closing-in">
+      <p class="eyebrow eyebrow-light reveal">05 / Start</p>
+      <h2 class="reveal">Put it<br><em>through.</em></h2>
+      <p class="closing-note reveal">No key needed.</p>
+      <a class="btn btn-lime reveal" href="https://plainfork.com/demo">Open the demo<span class="arr" aria-hidden="true"></span></a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <div class="foot-brand">
+        <img src="assets/logo.svg" alt="PlainFork" width="679" height="160">
+      </div>
+      <nav class="foot-cols" aria-label="Footer">
+        <div>
+          <h3>Product</h3>
+          <a href="#check">Check</a>
+          <a href="#patterns">Patterns</a>
+          <a href="#pricing">Pricing</a>
+          <a href="https://plainfork.com/docs">Docs</a>
+        </div>
+        <div>
+          <h3>Connect</h3>
+          <a href="#connect">API</a>
+          <a href="#connect">MCP</a>
+          <a href="https://plainfork.com/status">Status</a>
+          <a href="mailto:hello@plainfork.com">Contact</a>
+        </div>
+        <div>
+          <h3>Legal</h3>
+          <a href="https://plainfork.com/privacy">Privacy</a>
+          <a href="https://plainfork.com/terms">Terms</a>
+          <a href="https://plainfork.com/billing">Billing</a>
+        </div>
+      </nav>
+    </div>
+    <div class="foot-bottom">
+      <p>© <span id="year">2026</span> PlainFork</p>
+      <a href="mailto:hello@plainfork.com">hello@plainfork.com</a>
+    </div>
+  </div>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>

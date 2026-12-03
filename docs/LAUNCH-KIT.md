@@ -4,7 +4,7 @@ This file breaks the launch kit into independent steps. Each step can run in a
 new chat with a fresh context window. Open the step, read the inputs, produce
 the outputs, and check the done-when line before moving on.
 
-Repo: `~/learning/essay-guard`
+Repo: `~/learning/plainfork`
 Live site: `https://plainfork.com`
 API: `https://api.plainfork.com`
 
@@ -64,7 +64,7 @@ to be restyled to the brand.
 
 New chat prompt:
 
-> Read `docs/LAUNCH-KIT.md`, Step 1, in `~/learning/essay-guard`. The design
+> Read `docs/LAUNCH-KIT.md`, Step 1, in `~/learning/plainfork`. The design
 > assets are in `brand/`. Review them against the spec and flag anything
 > missing or unusable at small sizes.
 
@@ -84,7 +84,7 @@ Done when: `curl -s` on each page shows a unique title, a description, an
 
 New chat prompt:
 
-> Read `docs/LAUNCH-KIT.md`, Step 2, in `~/learning/essay-guard`. Add metadata
+> Read `docs/LAUNCH-KIT.md`, Step 2, in `~/learning/plainfork`. Add metadata
 > to every page in `lib/site.js`, wire `og-image.png` from `brand/`, add tests,
 > deploy with `npm run deploy`, and verify each page with curl.
 
@@ -102,7 +102,7 @@ type.
 
 New chat prompt:
 
-> Read `docs/LAUNCH-KIT.md`, Step 3, in `~/learning/essay-guard`. Add sitemap,
+> Read `docs/LAUNCH-KIT.md`, Step 3, in `~/learning/plainfork`. Add sitemap,
 > robots, favicon routes, and llms.txt to the Worker, deploy, and verify with
 > curl.
 
@@ -119,7 +119,7 @@ screenshot.
 
 New chat prompt:
 
-> Read `docs/LAUNCH-KIT.md`, Step 4, in `~/learning/essay-guard`. Review
+> Read `docs/LAUNCH-KIT.md`, Step 4, in `~/learning/plainfork`. Review
 > `https://plainfork.com` at desktop and phone widths, check previews, and
 > write the defect list.
 
@@ -140,7 +140,7 @@ that all exist.
 
 New chat prompt:
 
-> Read `docs/LAUNCH-KIT.md`, Step 5, in `~/learning/essay-guard`. Draft
+> Read `docs/LAUNCH-KIT.md`, Step 5, in `~/learning/plainfork`. Draft
 > `docs/DIRECTORIES.md` with one copy-paste block per directory, then list any
 > missing assets.
 
@@ -156,7 +156,7 @@ Done when: the dashboard shows page views and the UTM table exists in
 
 New chat prompt:
 
-> Read `docs/LAUNCH-KIT.md`, Step 6, in `~/learning/essay-guard`. Add
+> Read `docs/LAUNCH-KIT.md`, Step 6, in `~/learning/plainfork`. Add
 > Cloudflare Web Analytics with the token from `.env`, build UTM links for each
 > placement, deploy, and confirm page views arrive.
 
@@ -172,7 +172,7 @@ Done when: five drafts exist, each with an asset name and a UTM link.
 
 New chat prompt:
 
-> Read `docs/LAUNCH-KIT.md`, Step 7, in `~/learning/essay-guard`. Draft
+> Read `docs/LAUNCH-KIT.md`, Step 7, in `~/learning/plainfork`. Draft
 > `docs/POSTS.md` with five posts, each tied to a design asset and a UTM link.
 
 ## Step 8. Measurement checklist
@@ -188,7 +188,7 @@ target.
 
 New chat prompt:
 
-> Read `docs/LAUNCH-KIT.md`, Step 8, in `~/learning/essay-guard`. Write
+> Read `docs/LAUNCH-KIT.md`, Step 8, in `~/learning/plainfork`. Write
 > `docs/METRICS.md` with the weekly numbers, the SQL, and the targets.
 
 ## Step 9. Submissions
@@ -203,7 +203,7 @@ Done when: every target has a submitted or posted status.
 
 New chat prompt:
 
-> Read `docs/LAUNCH-KIT.md`, Step 9, in `~/learning/essay-guard`. Open
+> Read `docs/LAUNCH-KIT.md`, Step 9, in `~/learning/plainfork`. Open
 > `docs/DIRECTORIES.md`, submit each ready listing, and update the tracking
 > table.
 

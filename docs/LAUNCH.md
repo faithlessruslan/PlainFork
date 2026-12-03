@@ -43,7 +43,7 @@ values before deploying.
 2. Ask each one to connect the MCP server:
 
 ```bash
-claude mcp add --transport http essay-guard https://api.plainfork.com/mcp \
+claude mcp add --transport http plainfork https://api.plainfork.com/mcp \
   -H "Authorization: Bearer tg_live_..."
 ```
 
@@ -56,7 +56,7 @@ claude mcp add --transport http essay-guard https://api.plainfork.com/mcp \
 
 Short post draft:
 
-> I built Essay Guard. It checks AI-written prose against 15 dull-writing
+> I built PlainFork. It checks AI-written prose against 15 dull-writing
 > habits, from "it is not X, it is Y" to filler adverbs like usually and very.
 > It returns the evidence and a rewrite rule.
 >

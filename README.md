@@ -1,4 +1,6 @@
-# essay-guard
+# PlainFork
+
+The public site, API, MCP server, Worker, and package use the name PlainFork. The D1 database keeps the original name `essay-guard` because D1 has no rename command.
 
 Hosted prose checker and MCP server. It checks writing against fifteen
 dull-writing tics, returns evidence quotes, and gives the model a rewrite rule.
@@ -27,8 +29,17 @@ model, no token cost, a few milliseconds per check.
 | `/status.json` | GET | none | Status as JSON, for uptime monitors |
 | `/demo` | GET | none | Public demo page |
 | `/demo/check` | POST | none | Demo check, 2,000 character cap |
-| `/signup` | GET | none | Free key form |
-| `/signup` | POST | none | Mints a free key and emails it |
+| `/signup` | GET | none | Account form (same page as `/login`) |
+| `/signup` | POST | none | Sends a magic link a first-time user |
+| `/login` | GET | none | Email form, or redirect to `/account` |
+| `/login` | POST | none | Sends a magic link |
+| `/auth/verify` | GET | token | Consumes the link, sets the session cookie |
+| `/account` | GET | session | Email, plan, usage, and key list |
+| `/account/keys` | POST | session | Creates a key and shows it once |
+| `/account/keys/rotate` | POST | session | Revokes active keys and mints one |
+| `/account/keys/revoke` | POST | session | Revokes one key |
+| `/logout` | POST | session | Ends this session |
+| `/logout-all` | POST | session | Ends every session for the user |
 | `/.well-known/oauth-protected-resource` | GET | none | OAuth resource metadata |
 | `/.well-known/oauth-authorization-server` | GET | none | OAuth server metadata |
 | `/oauth/register` | POST | none | Dynamic client registration |
@@ -86,14 +97,67 @@ wrangler secret put STRIPE_WEBHOOK_SECRET
 wrangler secret put RESEND_API_KEY
 ```
 
-Email is sent through Resend from `hello@plainfork.com`. The sending domain is
-verified. `EMAIL_FROM` is a plain var in `wrangler.toml`.
+Email is sent through Resend as `PlainFork <boarding@plainfork.com>`, with
+`Reply-To: hello@plainfork.com`. Both the key email and the login link are
+multipart: a plain-text part and an inline-styled HTML part that uses the site
+palette. `EMAIL_FROM` is a plain var in `wrangler.toml`.
 
-## Free signup
+Inbox placement depends on three DNS records. Checked on 2026-12-03:
 
-`https://plainfork.com/signup` mints a free key (1,000 calls a month) and
-emails it. One key per email address. `SIGNUP_OPEN = "false"` closes the form.
-No payment is involved, so this works while Stripe stays in test mode.
+| Record | State |
+|---|---|
+| `resend._domainkey.plainfork.com` TXT (DKIM) | present |
+| `send.plainfork.com` MX and TXT (return path) | present |
+| `_dmarc.plainfork.com` TXT (DMARC) | present, `p=quarantine` |
+| `default._bimi.plainfork.com` TXT (BIMI) | present |
+
+The DMARC record is live:
+
+```
+_dmarc.plainfork.com. 3600 IN TXT "v=DMARC1; p=none; rua=mailto:hello@plainfork.com; adkim=r; aspf=r"
+```
+
+It is set to `p=quarantine`, which BIMI requires. BIMI points at
+`https://plainfork.com/assets/bimi.svg`, a square SVG Tiny PS logo.
+
+Gmail shows a BIMI logo only with a paid Verified Mark Certificate. Apple Mail
+and some other clients show it without one. The DNS and logo are ready; the
+certificate is the remaining step for the Gmail avatar.
+DMARC passes on DKIM or SPF alignment, and the DKIM key at
+`resend._domainkey` provides the alignment. The root SPF is
+`v=spf1 include:_spf.porkbun.com ~all`; it is the forwarding record and does
+not need a Resend include.
+
+## Accounts and magic-link login
+
+`/signup` and `/login` render the same email form. A POST mints a 32-byte
+token, stores only its SHA-256 hash with a 15 minute life, and emails
+`/auth/verify?t=...`. The first verify creates the account; later verifies
+reuse it. A verify sets `__Host-pf_session`, a 30 day session cookie with
+`HttpOnly`, `Secure`, and `SameSite=Lax`.
+
+The account page creates keys and shows the plain key once. D1 stores only the
+hash. Rotate revokes active keys and mints a new one.
+
+Guards:
+
+- Every account POST checks the `Origin` header against the request origin.
+- `/login` and `/signup` allow 10 attempts per IP per 10 minutes.
+- Signup and login return the same reply, so the form cannot reveal which
+  email addresses have accounts.
+- `SIGNUP_OPEN = "false"` closes first-time signup at `/signup` and at verify.
+  Existing users can still log in.
+- `SITE_ORIGIN` pins the host used in the emailed link.
+
+Apply the new tables:
+
+```bash
+npx wrangler@4.170.0 d1 execute essay-guard --remote --file=db/migrations/004_accounts.sql
+```
+
+This database was created with `schema.sql`, so it has no `d1_migrations`
+table. Run migration files by path, not with `d1 migrations apply`, or the
+earlier `ALTER TABLE` files run twice.
 
 ## Checkout gating
 
@@ -187,16 +251,17 @@ Store backups outside the repo. The last restore test matched row counts for
 server/worker.mjs      Worker entry: routes and request guards
 lib/check.js           rules-only checker
 lib/keys.js            key generation, hashing, month helpers
+lib/auth.js            magic-link tokens, sessions, cookie and origin guards
 lib/access.js          key and quota checks
 lib/d1-store.js        D1 implementation of the access store
 db/schema.sql          keys and usage tables
-db/migrations/         Stripe columns, event table, OAuth tables
+db/migrations/         Stripe, OAuth, and account tables
 lib/stripe.js          webhook signature check and REST client
-lib/email.js           key email through Resend
+lib/email.js           key and magic-link email through Resend
 lib/oauth.js           OAuth metadata, PKCE, token helpers
 server/oauth.mjs       register, authorize, token endpoints
 lib/mint.js            mints a key for a paid checkout
-lib/site.js            landing, docs, privacy, terms, welcome HTML
+lib/site.js            landing, docs, login, account, key HTML
 lib/mcp-protocol.js    transport-free MCP handling
 lib/tics.js            the fifteen-tic catalog
 lib/detect.js          regex scanner
@@ -219,7 +284,7 @@ npx wrangler dev     # local Worker on the workerd runtime
 ## Live
 
 - https://api.plainfork.com
-- https://essay-guard.faithlessruslan.workers.dev
+- https://plainfork.faithlessruslan.workers.dev
 
 ```bash
 curl https://api.plainfork.com/health
@@ -231,11 +296,21 @@ curl -X POST https://api.plainfork.com/v1/check \
 ## Connect an agent
 
 ```bash
-claude mcp add --transport http essay-guard https://api.plainfork.com/mcp \
+claude mcp add --transport http plainfork https://api.plainfork.com/mcp \
   -H "Authorization: Bearer $ESSAY_GUARD_KEY"
 ```
 
 The MCP endpoint is one URL with one header. No local process.
+
+`https://plainfork.com/connect` takes a pasted key and produces:
+
+- a copy-ready AI command for Claude Code, Cursor, VS Code, and browser
+  connectors;
+- one-click install links for Cursor and VS Code;
+- a visible key, a copy button, and a selectable command for browsers that
+  block clipboard writes.
+
+The key email links to `/connect#key=...`, so the key is filled in on load.
 
 ## Deploy
 
@@ -243,16 +318,21 @@ The MCP endpoint is one URL with one header. No local process.
 npm run deploy
 ```
 
+The homepage is served from `public/` by Workers Static Assets. The API,
+account, demo, and docs pages stay in `server/worker.mjs`. To update the
+homepage, copy `index.html`, `styles.css`, `script.js`, and `assets/` from
+`plainfork-site/` into `plainfork/public/`, then deploy.
+
 First-time database setup:
 
 ```bash
-npx wrangler@3.114.0 d1 create essay-guard
-npx wrangler@3.114.0 d1 execute essay-guard --remote --file=db/schema.sql
+npx wrangler@4.170.0 d1 create essay-guard
+npx wrangler@4.170.0 d1 execute essay-guard --remote --file=db/schema.sql
+npx wrangler@4.170.0 d1 execute essay-guard --remote --file=db/migrations/004_accounts.sql
 ```
 
-Wrangler is pinned to `3.114.0` in `package.json`. The current 4.x release
-fails during deploy with a bad API path (`/workers/workers/...`). Upgrade the
-pin after that is fixed upstream.
+Wrangler is pinned to `4.170.0` in `package.json`. The older 4.x API path bug
+is fixed in this release.
 
 Custom domain: `wrangler.toml` has the `routes` line for `api.plainfork.com`
 with `custom_domain = true`. Workers creates the DNS record and certificate
@@ -283,9 +363,33 @@ Keys and quotas run on D1. Stripe test-mode checkout, key minting, subscription
 webhooks, and email delivery are wired and verified end to end: a test purchase
 minted a Starter key, cancelling the subscription downgraded it to free, and a
 signed webhook minted a key and sent the email once (duplicates are ignored).
-45 tests, green CI.
-
 Next: launch. Status page, security headers, backups, load test, billing page, public demo,
-free signup, and OAuth for MCP connectors are done. 68 tests, green CI.
+free signup, and OAuth for MCP connectors are done. 83 tests, green CI.
 Remaining: Stripe live-mode activation and launch. See
 [docs/LAUNCH.md](docs/LAUNCH.md).
+
+## Self-host
+
+Requires Node 22 and a Cloudflare account. Stripe is optional.
+
+```bash
+npx wrangler@4.170.0 d1 create plainfork
+# copy the database id into wrangler.toml
+npx wrangler@4.170.0 d1 execute plainfork --remote --file=db/schema.sql
+npx wrangler@4.170.0 d1 execute plainfork --remote --file=db/migrations/002_stripe.sql
+npx wrangler@4.170.0 d1 execute plainfork --remote --file=db/migrations/003_oauth.sql
+npx wrangler@4.170.0 d1 execute plainfork --remote --file=db/migrations/004_accounts.sql
+npx wrangler@4.170.0 secret put RESEND_API_KEY
+npx wrangler@4.170.0 deploy
+```
+
+Run the migration files by path. A database built from `schema.sql` has no
+`d1_migrations` table, so `d1 migrations apply` would replay the `ALTER TABLE`
+files and fail.
+
+`npm run dev:local` runs the Worker with an in-memory key store and no
+Cloudflare account. `npm test` runs the suite.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

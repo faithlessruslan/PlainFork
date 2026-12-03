@@ -1,4 +1,4 @@
-name = "essay-guard"
+name = "plainfork"
 main = "server/worker.mjs"
 compatibility_date = "2026-11-17"
 
@@ -11,15 +11,21 @@ routes = [
   { pattern = "api.plainfork.com", custom_domain = true },
 ]
 
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+
 [[d1_databases]]
 binding = "DB"
 database_name = "essay-guard"
 database_id = "b13d59e3-1859-4e80-9c57-5181b14e9457"
 
 [vars]
+SITE_ORIGIN = "https://plainfork.com"
 SIGNUP_OPEN = "true"
 CHECKOUT_LIVE = "false"
-EMAIL_FROM = "Essay Guard <hello@plainfork.com>"
+EMAIL_FROM = "PlainFork <boarding@plainfork.com>"
 STRIPE_PRICE_STARTER = "price_1UdGBkJogiFGbGCtIzFAFOqU"
 STRIPE_PRICE_TEAM = "price_1UdGBlJogiFGbGCtnLIsgxzp"
 STRIPE_LINK_STARTER = "https://buy.stripe.com/test_8x228s3nLg0h7e63JeaIM00"

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 
 import worker from '../server/worker.mjs'
 import { hashKey } from '../lib/keys.js'
+import { hashToken, resetAttempts } from '../lib/auth.js'
 
 const BASE = 'https://api.test'
 const TEST_KEY = 'tg_live_test_key_for_tests'
@@ -17,6 +18,10 @@ function makeStore() {
   const clients = new Map()
   const codes = new Map()
   const tokens = new Map()
+  const users = new Map()
+  const sessions = new Map()
+  const loginTokens = new Map()
+  const audits = []
   return {
     async findKey(hash) { return keys.get(hash) ?? null },
     async getUsage(keyId, month) { return usage.get(`${keyId}:${month}`) ?? 0 },
@@ -26,9 +31,15 @@ function makeStore() {
     },
     seed(hash, key) { keys.set(hash, key) },
     async createKey(row) {
-      keys.set(row.id, row)
-      if (row.checkoutSessionId) bySession.set(row.checkoutSessionId, row)
-      if (row.stripeSubscriptionId) bySubscription.set(row.stripeSubscriptionId, row)
+      const stored = {
+        ...row,
+        user_id: row.userId ?? null,
+        monthly_limit: row.monthlyLimit,
+        revoked_at: row.revokedAt ?? null,
+      }
+      keys.set(row.id, stored)
+      if (row.checkoutSessionId) bySession.set(row.checkoutSessionId, stored)
+      if (row.stripeSubscriptionId) bySubscription.set(row.stripeSubscriptionId, stored)
     },
     async findKeyByEmail(email) {
       const wanted = String(email ?? '').toLowerCase()
@@ -82,8 +93,68 @@ function makeStore() {
     async deleteToken(tokenHash) { tokens.delete(tokenHash) },
     async hasEvent(eventId) { return events.has(eventId) },
     async recordEvent(eventId, type, createdAt) { events.set(eventId, { type, createdAt }) },
+    async findUserByEmail(email) {
+      const wanted = String(email ?? '').toLowerCase()
+      return [...users.values()].find((row) => row.email === wanted) ?? null
+    },
+    async findUserById(id) { return users.get(id) ?? null },
+    async createUser(row) {
+      if ([...users.values()].some((entry) => entry.email === row.email)) throw new Error('duplicate')
+      users.set(row.id, { id: row.id, email: row.email, name: row.name ?? null, created_at: row.createdAt })
+    },
+    async createLoginToken(row) {
+      loginTokens.set(row.tokenHash, {
+        token_hash: row.tokenHash,
+        email: row.email,
+        created_at: row.createdAt,
+        expires_at: row.expiresAt,
+        used_at: null,
+      })
+    },
+    async findLoginToken(hash) { return loginTokens.get(hash) ?? null },
+    async markLoginTokenUsed(hash, usedAt) {
+      const row = loginTokens.get(hash)
+      if (row === undefined || row.used_at != null) return 0
+      row.used_at = usedAt
+      return 1
+    },
+    async createSession(row) {
+      sessions.set(row.tokenHash, {
+        token_hash: row.tokenHash,
+        user_id: row.userId,
+        expires_at: row.expiresAt,
+      })
+    },
+    async findSession(hash) {
+      const row = sessions.get(hash)
+      if (row === undefined) return null
+      const user = users.get(row.user_id)
+      return { ...row, email: user?.email ?? '', name: user?.name ?? null }
+    },
+    async deleteSession(hash) { sessions.delete(hash) },
+    async deleteUserSessions(userId) {
+      for (const [hash, row] of [...sessions]) {
+        if (row.user_id === userId) sessions.delete(hash)
+      }
+    },
+    async listKeysByUser(userId) {
+      return [...keys.values()].filter((row) => row.user_id === userId)
+    },
+    async revokeKey(keyId, userId) {
+      const row = [...keys.values()].find((entry) => entry.id === keyId && entry.user_id === userId)
+      if (row !== undefined) row.revoked_at = new Date().toISOString()
+    },
+    async touchKey(keyId) {
+      const row = [...keys.values()].find((entry) => entry.id === keyId)
+      if (row !== undefined) row.last_used_at = new Date().toISOString()
+    },
+    async recordAudit(row) { audits.push(row) },
     keys,
     events,
+    users,
+    sessions,
+    loginTokens,
+    audits,
   }
 }
 
@@ -123,18 +194,21 @@ test('GET / serves the landing page and /api serves JSON', async () => {
   const root = await get('/', { STRIPE_LINK_STARTER: 'https://buy.stripe.com/test_starter', CHECKOUT_LIVE: 'true' })
   assert.equal(root.status, 200)
   const html = await root.text()
-  assert.match(html, /Essay Guard/)
+  assert.match(html, /PlainFork/)
   assert.match(html, /\$19/)
   assert.match(html, /<\/html>/)
 
   const api = await get('/api')
   assert.equal(api.status, 200)
-  assert.equal((await api.json()).service, 'essay-guard')
+  assert.equal((await api.json()).service, 'plainfork')
 
   for (const path of ['/docs', '/privacy', '/terms']) {
     const page = await get(path)
     assert.equal(page.status, 200, path)
-    assert.match(await page.text(), /<\/html>/, path)
+    const text = await page.text()
+    assert.match(text, /<\/html>/, path)
+    assert.match(text, /PlainFork/, path)
+    assert.doesNotMatch(text, /Essay Guard/, path)
   }
 
   const tics = await get('/v1/tics')
@@ -239,7 +313,7 @@ test('MCP answers initialize with a key', async () => {
     params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } },
   }, { env: { STORE: store } })
   assert.equal(res.status, 200)
-  assert.equal((await res.json()).result.serverInfo.name, 'essay-guard')
+  assert.equal((await res.json()).result.serverInfo.name, 'plainfork')
 })
 
 test('MCP runs check_prose with a key', async () => {
@@ -381,7 +455,7 @@ test('welcome emails the key when Resend is configured', async () => {
     STRIPE_PRICE_STARTER: 'price_starter_test',
     STRIPE_FETCH: async () => new Response(JSON.stringify(session), { status: 200 }),
     RESEND_API_KEY: 're_test',
-    EMAIL_FROM: 'Essay Guard <hello@plainfork.com>',
+    EMAIL_FROM: 'PlainFork <boarding@plainfork.com>',
     RESEND_FETCH: async (url, init) => {
       emailed = JSON.parse(init.body)
       return new Response(JSON.stringify({ id: 'email_2' }), { status: 200 })
@@ -404,7 +478,7 @@ test('webhook checkout completion mints and emails a key once', async () => {
     STORE: instance,
     STRIPE_WEBHOOK_SECRET: secret,
     RESEND_API_KEY: 're_test',
-    EMAIL_FROM: 'Essay Guard <hello@plainfork.com>',
+    EMAIL_FROM: 'PlainFork <boarding@plainfork.com>',
     RESEND_FETCH: async () => {
       emails += 1
       return new Response(JSON.stringify({ id: 'email_3' }), { status: 200 })
@@ -530,6 +604,7 @@ test('pricing hides checkout until live mode is on', async () => {
 
 async function signupEnv() {
   const instance = await seededStore()
+  resetAttempts()
   const sent = []
   return {
     instance,
@@ -537,7 +612,7 @@ async function signupEnv() {
     env: {
       STORE: instance,
       RESEND_API_KEY: 're_test',
-      EMAIL_FROM: 'Essay Guard <hello@plainfork.com>',
+      EMAIL_FROM: 'PlainFork <boarding@plainfork.com>',
       RESEND_FETCH: async (url, init) => {
         sent.push(JSON.parse(init.body))
         return new Response(JSON.stringify({ id: 'email_signup' }), { status: 200 })
@@ -551,29 +626,31 @@ test('GET /signup serves the free key form', async () => {
   assert.equal(res.status, 200)
   const html = await res.text()
   assert.match(html, /type="email"/)
-  assert.match(html, /1,000/)
+  assert.match(html, /15 patterns/)
 })
 
-test('POST /signup mints a free key and emails it', async () => {
+test('POST /signup emails a magic link and stores only its hash', async () => {
   const { instance, sent, env } = await signupEnv()
   const res = await post('/signup', { email: 'New.User@Example.com' }, { env, key: null })
   assert.equal(res.status, 200)
-  const body = await res.json()
-  assert.equal(body.emailed, 'sent')
-  const created = [...instance.keys.values()].find((row) => row.email === 'new.user@example.com')
-  assert.equal(created.plan, 'free')
-  assert.equal(created.monthlyLimit, 1000)
+  assert.equal((await res.json()).emailed, 'sent')
   assert.equal(sent.length, 1)
   assert.deepEqual(sent[0].to, ['new.user@example.com'])
-  assert.match(sent[0].text, /tg_live_/)
+  assert.match(sent[0].text, /\/auth\/verify\?t=/)
+  assert.equal([...instance.keys.values()].some((row) => row.email === 'new.user@example.com'), false)
+  const raw = /\/auth\/verify\?t=([A-Za-z0-9_-]+)/.exec(sent[0].text)[1]
+  assert.equal(instance.loginTokens.has(raw), false)
+  assert.ok(instance.loginTokens.has(await hashToken(raw)))
 })
 
-test('POST /signup refuses a second key for the same email', async () => {
-  const { env } = await signupEnv()
-  await post('/signup', { email: 'dup@example.com' }, { env, key: null })
-  const res = await post('/signup', { email: 'DUP@example.com' }, { env, key: null })
-  assert.equal(res.status, 409)
-  assert.equal((await res.json()).error.code, 'already_registered')
+test('POST /signup replies the same for known and unknown emails', async () => {
+  const { instance, env } = await signupEnv()
+  await instance.createUser({ id: 'user-1', email: 'known@example.com', createdAt: new Date().toISOString() })
+  const known = await post('/signup', { email: 'known@example.com' }, { env, key: null })
+  const unknown = await post('/signup', { email: 'unknown@example.com' }, { env, key: null })
+  assert.equal(known.status, 200)
+  assert.equal(unknown.status, 200)
+  assert.deepEqual(await known.json(), await unknown.json())
 })
 
 test('POST /signup rejects a bad email', async () => {
@@ -602,8 +679,25 @@ test('GET /connect serves copy buttons for each client', async () => {
   const html = await res.text()
   assert.match(html, /Copy Claude Code command/)
   assert.match(html, /Copy Cursor config/)
-  assert.match(html, /Copy ChatGPT instructions/)
+  assert.match(html, /Copy writing instructions/)
   assert.match(html, /api\.plainfork\.com\/mcp/)
+})
+
+test('GET /favicon.ico is served from the asset binding', async () => {
+  let requested = ''
+  const env = {
+    ASSETS: {
+      async fetch(request) {
+        requested = new URL(request.url).pathname
+        return new Response('ico-bytes', { status: 200, headers: { 'content-type': 'image/x-icon' } })
+      },
+    },
+  }
+  const res = await worker.fetch(new Request(`${BASE}/favicon.ico`), env)
+  assert.equal(res.status, 200)
+  assert.equal(requested, '/favicon.ico')
+  assert.equal(res.headers.get('content-type'), 'image/x-icon')
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff')
 })
 
 test('the landing page links to connect', async () => {
@@ -764,4 +858,134 @@ test('OAuth: authorize needs a valid API key', async () => {
     key: 'tg_live_wrong',
   }, env)
   assert.equal(approved.status, 401)
+})
+
+
+async function loginEnv() {
+  const instance = await seededStore()
+  const sent = []
+  resetAttempts()
+  const env = {
+    STORE: instance,
+    RESEND_API_KEY: 're_test',
+    SITE_ORIGIN: 'https://api.test',
+    RESEND_FETCH: async (url, init) => {
+      sent.push(JSON.parse(init.body))
+      return new Response(JSON.stringify({ id: 'mail' }), { status: 200 })
+    },
+  }
+  return { instance, sent, env }
+}
+
+function cookieFrom(res) {
+  return String(res.headers.get('set-cookie') ?? '').split(';')[0]
+}
+
+async function login(env, sent, email = 'writer@example.com') {
+  const res = await post('/login', { email }, { env, key: null })
+  assert.equal(res.status, 200)
+  const match = /https:\/\/api\.test\/auth\/verify\?t=([A-Za-z0-9_-]+)/.exec(sent[sent.length - 1].text)
+  assert.ok(match, 'login email has a verify link')
+  const verify = await get(`/auth/verify?t=${match[1]}`, env)
+  return { verify, cookie: cookieFrom(verify) }
+}
+
+test('a magic link creates an account and a session', async () => {
+  const { instance, sent, env } = await loginEnv()
+  const { verify, cookie } = await login(env, sent, 'Writer@Example.com')
+  assert.equal(verify.status, 303)
+  assert.equal(verify.headers.get('location'), '/account')
+  assert.match(cookie, /^__Host-pf_session=/)
+  assert.equal(instance.users.size, 1)
+
+  const account = await worker.fetch(new Request(`${BASE}/account`, { headers: { cookie } }), env)
+  assert.equal(account.status, 200)
+  assert.match(await account.text(), /writer@example\.com/)
+  assert.equal(account.headers.get('cache-control'), 'no-store')
+})
+
+test('a magic link works once', async () => {
+  const { sent, env } = await loginEnv()
+  const res = await post('/login', { email: 'once@example.com' }, { env, key: null })
+  assert.equal(res.status, 200)
+  const match = /https:\/\/api\.test\/auth\/verify\?t=([A-Za-z0-9_-]+)/.exec(sent[0].text)
+  const first = await get(`/auth/verify?t=${match[1]}`, env)
+  assert.equal(first.status, 303)
+  const second = await get(`/auth/verify?t=${match[1]}`, env)
+  assert.equal(second.status, 200)
+  assert.match(await second.text(), /already used/)
+})
+
+test('an invalid magic link is refused', async () => {
+  const { env } = await loginEnv()
+  const res = await get('/auth/verify?t=nope', env)
+  assert.equal(res.status, 200)
+  assert.match(await res.text(), /not found/)
+})
+
+test('an expired magic link is refused', async () => {
+  const { instance, env } = await loginEnv()
+  const raw = 'expired-raw-token'
+  await instance.createLoginToken({
+    tokenHash: await hashToken(raw),
+    email: 'late@example.com',
+    createdAt: new Date(Date.now() - 3600_000).toISOString(),
+    expiresAt: new Date(Date.now() - 1000).toISOString(),
+  })
+  const res = await get(`/auth/verify?t=${raw}`, env)
+  assert.equal(res.status, 200)
+  assert.match(await res.text(), /expired/)
+  assert.equal(instance.sessions.size, 0)
+})
+
+test('login is refused from another origin', async () => {
+  const { env } = await loginEnv()
+  const res = await worker.fetch(new Request(`${BASE}/login`, {
+    method: 'POST',
+    headers: { origin: 'https://evil.test', 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'victim@example.com' }),
+  }), env)
+  assert.equal(res.status, 403)
+  assert.equal((await res.json()).error.code, 'bad_origin')
+})
+
+test('POST /account/keys shows a key once and stores only the hash', async () => {
+  const { instance, sent, env } = await loginEnv()
+  const { cookie } = await login(env, sent)
+  const res = await worker.fetch(new Request(`${BASE}/account/keys`, {
+    method: 'POST',
+    headers: { cookie, origin: 'https://api.test', 'content-type': 'application/x-www-form-urlencoded' },
+    body: '',
+  }), env)
+  assert.equal(res.status, 200)
+  const html = await res.text()
+  const shown = /id="key">(tg_live_[A-Za-z0-9_-]+)</.exec(html)
+  assert.ok(shown, 'key is shown on the page')
+  const user = [...instance.users.values()][0]
+  const stored = [...instance.keys.values()].find((row) => row.user_id === user.id)
+  assert.ok(stored, 'key row is stored for the user')
+  assert.equal(stored.keyHash ?? stored.key_hash, await hashKey(shown[1]))
+  assert.equal(stored.email, 'writer@example.com')
+})
+
+test('a second magic link reuses the existing account', async () => {
+  const { instance, sent, env } = await loginEnv()
+  await login(env, sent, 'same@example.com')
+  await login(env, sent, 'same@example.com')
+  assert.equal(instance.users.size, 1)
+})
+
+test('POST /logout clears the session', async () => {
+  const { instance, sent, env } = await loginEnv()
+  const { cookie } = await login(env, sent)
+  assert.equal(instance.sessions.size, 1)
+  const res = await worker.fetch(new Request(`${BASE}/logout`, {
+    method: 'POST',
+    headers: { cookie, origin: 'https://api.test', 'content-type': 'application/x-www-form-urlencoded' },
+    body: '',
+  }), env)
+  assert.equal(res.status, 303)
+  assert.equal(res.headers.get('location'), '/login')
+  assert.match(res.headers.get('set-cookie'), /Max-Age=0/)
+  assert.equal(instance.sessions.size, 0)
 })

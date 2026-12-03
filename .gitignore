@@ -76,3 +76,6 @@ brand/*.psd
 brand/*.fig
 brand/*.sketch
 brand/*.xd
+
+# D1 exports can contain user data.
+backups/

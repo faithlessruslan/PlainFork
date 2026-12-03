@@ -9,16 +9,17 @@
 import { MAX_TEXT_CHARS, catalog, checkText, contractText, essayPreflightText } from '../lib/check.js'
 import { handleMessage } from '../lib/mcp-protocol.js'
 import { authorize, quotaHeaders, recordCall } from '../lib/access.js'
+import { allowAttempt, currentSession, clearSessionCookie, hashToken, normalizeEmail, randomToken, sameOrigin, sessionCookie, LOGIN_TTL_MS, SESSION_TTL_MS } from '../lib/auth.js'
 import { createStore } from '../lib/d1-store.js'
-import { PLANS } from '../lib/keys.js'
+import { PLANS, monthStamp } from '../lib/keys.js'
 import { mintKeyForSession } from '../lib/mint.js'
 import { planForPrice, stripeRequest, verifyWebhook } from '../lib/stripe.js'
-import { sendKeyEmail } from '../lib/email.js'
+import { sendKeyEmail, sendMagicLinkEmail } from '../lib/email.js'
 import { handleAuthorizeGet, handleAuthorizePost, handleRegister, handleToken, metadataHandlers } from './oauth.mjs'
-import { billingPage, connectPage, demoPage, docsPage, escapeHtml, htmlPage, landingPage, pricingPage, privacyPage, signupPage, statusPage, termsPage } from '../lib/site.js'
+import { accountPage, billingPage, connectPage, demoPage, docsPage, escapeHtml, htmlPage, keyPage, landingPage, loginPage, messagePage, pricingPage, privacyPage, signupPage, statusPage, termsPage, welcomePage } from '../lib/site.js'
 
-export const SERVICE = 'essay-guard'
-export const VERSION = '0.1.0'
+const SERVICE = 'plainfork'
+const VERSION = '0.1.0'
 
 const MAX_BODY_BYTES = 1024 * 1024
 
@@ -96,26 +97,189 @@ async function handleCheck(request) {
   return reply(checkText(payload.text), 200, 'application/json; charset=utf-8')
 }
 
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+function redirect(location, headers = {}) {
+  return new Response(null, {
+    status: 303,
+    headers: { location, 'cache-control': 'no-store', ...headers },
+  })
+}
 
-async function handleSignup(request, env) {
-  if (env.SIGNUP_OPEN === 'false') {
+function noStore(response) {
+  response.headers.set('cache-control', 'no-store')
+  return response
+}
+
+async function ensureUser(store, email, now = new Date()) {
+  const found = await store.findUserByEmail(email)
+  if (found !== null && found !== undefined) return found
+  const row = {
+    id: crypto.randomUUID(),
+    email,
+    emailVerifiedAt: now.toISOString(),
+    createdAt: now.toISOString(),
+  }
+  try {
+    await store.createUser(row)
+  } catch {
+    const raced = await store.findUserByEmail(email)
+    if (raced !== null && raced !== undefined) return raced
+    throw new Error('user insert failed')
+  }
+  return { id: row.id, email, name: null, created_at: row.createdAt }
+}
+
+async function sendMagicLink(env, { email, link }) {
+  if (typeof env.RESEND_API_KEY !== 'string' || env.RESEND_API_KEY === '') return 'skipped'
+  try {
+    const result = await sendMagicLinkEmail({
+      apiKey: env.RESEND_API_KEY,
+      from: env.EMAIL_FROM ?? 'PlainFork <boarding@plainfork.com>',
+      to: email,
+      url: link,
+      fetchImpl: env.RESEND_FETCH ?? fetch,
+    })
+    return result.ok ? 'sent' : 'failed'
+  } catch {
+    return 'failed'
+  }
+}
+
+function clientIp(request) {
+  return request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for') ?? 'unknown'
+}
+
+async function handleLogin(request, env, { requireOpen = false } = {}) {
+  if (requireOpen && env.SIGNUP_OPEN === 'false') {
     throw new HttpError(403, 'signup_closed', 'Signup is closed right now.')
   }
   const payload = await readJson(request)
-  const raw = typeof payload?.email === 'string' ? payload.email.trim() : ''
-  if (raw === '' || raw.length > 200 || !EMAIL_RE.test(raw)) {
-    throw new HttpError(400, 'invalid_email', 'Send a valid email address.')
+  const email = normalizeEmail(payload?.email)
+  if (email === null) throw new HttpError(400, 'invalid_email', 'Send a valid email address.')
+  if (!allowAttempt(clientIp(request))) {
+    throw new HttpError(429, 'too_many_attempts', 'Wait a few minutes and try again.')
   }
-  const email = raw.toLowerCase()
   const store = env.STORE ?? createStore(env.DB)
-  const existing = await store.findKeyByEmail(email)
-  if (existing !== null && existing !== undefined) {
-    return reply({ error: { code: 'already_registered', message: 'A key already exists for this email.' } }, 409, 'application/json; charset=utf-8')
+  const token = randomToken()
+  const createdAt = new Date()
+  const expiresAt = new Date(createdAt.getTime() + LOGIN_TTL_MS)
+  await store.createLoginToken({
+    tokenHash: await hashToken(token),
+    email,
+    createdAt: createdAt.toISOString(),
+    expiresAt: expiresAt.toISOString(),
+  })
+  const origin = env.SITE_ORIGIN ?? new URL(request.url).origin
+  const emailed = await sendMagicLink(env, { email, link: `${origin}/auth/verify?t=${token}` })
+  return reply({ ok: true, emailed }, 200, 'application/json; charset=utf-8')
+}
+
+async function handleVerify(request, env) {
+  const store = env.STORE ?? createStore(env.DB)
+  const failed = (status, title, eyebrow = 'Account / link') => noStore(messagePage({
+    eyebrow,
+    title,
+    status,
+    href: '/login',
+    action: 'Log in',
+  }))
+  const token = new URL(request.url).searchParams.get('t') ?? ''
+  if (token === '' || token.length > 200) return failed('missing token', 'Link is not valid.')
+  const row = await store.findLoginToken(await hashToken(token))
+  if (row === null || row === undefined) return failed('not found', 'Link is not valid.')
+  if (row.used_at != null) return failed('already used', 'Link is not valid.')
+  if (new Date(row.expires_at).getTime() <= Date.now()) return failed('expired', 'Link is not valid.')
+
+  const used = await store.markLoginTokenUsed(row.token_hash, new Date().toISOString())
+  if (used !== 1) return failed('already used', 'Link is not valid.')
+
+  let user = await store.findUserByEmail(row.email)
+  if (user === null || user === undefined) {
+    if (env.SIGNUP_OPEN === 'false') return failed('signup closed', 'Signup is closed.', 'Account / closed')
+    user = await ensureUser(store, row.email)
   }
-  const key = await mintKeyForSession(store, { email, plan: 'free', monthlyLimit: PLANS.free.limit })
-  const emailed = await emailKey(env, { email, key, plan: 'free', limit: PLANS.free.limit })
-  return reply({ ok: true, plan: 'free', limit: PLANS.free.limit, emailed }, 200, 'application/json; charset=utf-8')
+
+  const sessionToken = randomToken()
+  const now = new Date()
+  await store.createSession({
+    tokenHash: await hashToken(sessionToken),
+    userId: user.id,
+    createdAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + SESSION_TTL_MS).toISOString(),
+    ip: clientIp(request),
+    userAgent: request.headers.get('user-agent') ?? null,
+  })
+  await store.recordAudit({ id: crypto.randomUUID(), userId: user.id, action: 'login', at: now.toISOString() })
+  return redirect('/account', { 'set-cookie': sessionCookie(sessionToken) })
+}
+
+async function sessionOrNull(request, env) {
+  const store = env.STORE ?? createStore(env.DB)
+  const session = await currentSession(request, store)
+  return { store, session }
+}
+
+async function accountResponse(request, env) {
+  const { store, session } = await sessionOrNull(request, env)
+  if (session === null) return redirect('/login')
+  const keys = await store.listKeysByUser(session.user_id)
+  const active = keys.filter((row) => row.revoked_at == null)
+  const used = active.length === 0 ? 0 : await store.getUsage(active[0].id, monthStamp())
+  return noStore(accountPage({ user: { email: session.email }, keys, used }))
+}
+
+async function createKeyForAccount(request, env, { rotate = false } = {}) {
+  const { store, session } = await sessionOrNull(request, env)
+  if (session === null) return redirect('/login')
+  const keys = await store.listKeysByUser(session.user_id)
+  const active = keys.filter((row) => row.revoked_at == null)
+  const plan = active[0]?.plan ?? 'free'
+  const limit = Number(active[0]?.monthly_limit ?? PLANS[plan]?.limit ?? PLANS.free.limit)
+  if (rotate) {
+    for (const row of active) await store.revokeKey(row.id, session.user_id)
+  }
+  const key = await mintKeyForSession(store, {
+    email: session.email,
+    plan,
+    monthlyLimit: limit,
+    userId: session.user_id,
+    name: 'key',
+  })
+  await store.recordAudit({ id: crypto.randomUUID(), userId: session.user_id, action: rotate ? 'key.rotate' : 'key.create', at: new Date().toISOString() })
+  return noStore(keyPage({ key, plan, email: session.email }))
+}
+
+async function revokeAccountKey(request, env) {
+  const { store, session } = await sessionOrNull(request, env)
+  if (session === null) return redirect('/login')
+  const form = await readForm(request)
+  const id = String(form.get('id') ?? '')
+  if (id === '') throw new HttpError(400, 'invalid_key', 'Key id is missing.')
+  await store.revokeKey(id, session.user_id)
+  await store.recordAudit({ id: crypto.randomUUID(), userId: session.user_id, action: 'key.revoke', at: new Date().toISOString() })
+  return redirect('/account')
+}
+
+async function logout(request, env, { all = false } = {}) {
+  const { store, session } = await sessionOrNull(request, env)
+  if (session !== null) {
+    if (all) {
+      await store.deleteUserSessions(session.user_id)
+    } else {
+      await store.deleteSession(session.token_hash)
+    }
+    await store.recordAudit({ id: crypto.randomUUID(), userId: session.user_id, action: all ? 'logout.all' : 'logout', at: new Date().toISOString() })
+  }
+  return redirect('/login', { 'set-cookie': clearSessionCookie() })
+}
+
+async function readForm(request) {
+  const type = request.headers.get('content-type') ?? ''
+  if (!type.includes('application/x-www-form-urlencoded')) {
+    throw new HttpError(415, 'unsupported_media_type', 'Send form data.')
+  }
+  const raw = await request.text()
+  if (raw.length > 4096) throw new HttpError(413, 'form_too_large', 'Form is too large.')
+  return new URLSearchParams(raw)
 }
 
 async function handleDemo(request) {
@@ -146,6 +310,8 @@ async function handleProtected(request, env, handler) {
   const response = await handler(request)
   if (response.status < 400) {
     await recordCall(store, auth.key.id, auth.month)
+    const last = auth.key.last_used_at ? new Date(auth.key.last_used_at).getTime() : 0
+    if (Date.now() - last > 60 * 60 * 1000) await store.touchKey(auth.key.id)
     for (const [name, value] of Object.entries(quotaHeaders({ limit: auth.limit, used: auth.used + 1 }))) {
       response.headers.set(name, value)
     }
@@ -153,17 +319,16 @@ async function handleProtected(request, env, handler) {
   return response
 }
 
-async function emailKey(env, { email, key, plan, limit }) {
+async function emailKey(env, { email, key, plan }) {
   if (typeof env.RESEND_API_KEY !== 'string' || env.RESEND_API_KEY === '') return 'skipped'
   if (typeof email !== 'string' || email.trim() === '') return 'skipped'
   try {
     const result = await sendKeyEmail({
       apiKey: env.RESEND_API_KEY,
-      from: env.EMAIL_FROM ?? 'Essay Guard <hello@plainfork.com>',
+      from: env.EMAIL_FROM ?? 'PlainFork <boarding@plainfork.com>',
       to: email,
       key,
       plan,
-      limit,
       fetchImpl: env.RESEND_FETCH ?? fetch,
     })
     return result.ok ? 'sent' : 'failed'
@@ -198,25 +363,24 @@ async function handleWelcome(request, env) {
   if (mapped === null) {
     return htmlPage('<h1>API key</h1><table><tr><th>Status</th><td>unknown plan</td></tr></table>', 400)
   }
-  const email = session?.customer_details?.email ?? session?.customer_email ?? ''
+  const email = String(session?.customer_details?.email ?? session?.customer_email ?? '').trim().toLowerCase()
+  const user = email === '' ? null : await ensureUser(store, email)
   const key = await mintKeyForSession(store, {
     email,
     plan: mapped.plan,
     monthlyLimit: mapped.limit,
+    userId: user?.id ?? null,
     stripeCustomerId: session?.customer ?? null,
     stripeSubscriptionId: session?.subscription ?? null,
     checkoutSessionId: sessionId,
   })
-  const emailed = await emailKey(env, { email, key, plan: mapped.plan, limit: mapped.limit })
-  return htmlPage(`
-<h1>API key</h1>
-<table>
-<tr><th>Key</th><td><code>${escapeHtml(key)}</code></td></tr>
-<tr><th>Plan</th><td>${escapeHtml(mapped.plan)}</td></tr>
-<tr><th>Calls a month</th><td>${mapped.limit}</td></tr>
-<tr><th>Email</th><td>${escapeHtml(emailed)}</td></tr>
-<tr><th>Status</th><td>shown once</td></tr>
-</table>`)
+  const emailed = await emailKey(env, { email, key, plan: mapped.plan })
+  return welcomePage({
+    key,
+    plan: mapped.plan,
+    email,
+    emailed,
+  })
 }
 
 async function handleWebhook(request, env) {
@@ -256,16 +420,18 @@ async function handleWebhook(request, env) {
           ? { plan: 'starter', limit: 50000 }
           : null
       if (mapped !== null) {
-        const email = session?.customer_details?.email ?? session?.customer_email ?? ''
+        const email = String(session?.customer_details?.email ?? session?.customer_email ?? '').trim().toLowerCase()
+        const user = email === '' ? null : await ensureUser(store, email)
         const key = await mintKeyForSession(store, {
           email,
           plan: mapped.plan,
           monthlyLimit: mapped.limit,
+          userId: user?.id ?? null,
           stripeCustomerId: session?.customer ?? null,
           stripeSubscriptionId: session?.subscription ?? null,
           checkoutSessionId: session.id,
         })
-        await emailKey(env, { email, key, plan: mapped.plan, limit: mapped.limit })
+        await emailKey(env, { email, key, plan: mapped.plan })
       }
     }
   }
@@ -317,6 +483,24 @@ async function route(request, env) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS })
   }
+  if (env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) {
+    const isStatic = path === '/' || path === '/index.html' || path === '/styles.css' || path === '/page.css' || path === '/page.js' || path === '/script.js' || path === '/favicon.ico' || path.startsWith('/assets/')
+    if (isStatic) {
+      const asset = await env.ASSETS.fetch(request)
+      if (asset.status !== 404) {
+        const headers = new Headers(asset.headers)
+        headers.set('x-content-type-options', 'nosniff')
+        headers.set('x-frame-options', 'DENY')
+        headers.set('referrer-policy', 'no-referrer')
+        headers.set('strict-transport-security', 'max-age=31536000')
+        return new Response(asset.body, {
+          status: asset.status,
+          statusText: asset.statusText,
+          headers,
+        })
+      }
+    }
+  }
   if (path === '/health') {
     return request.method === 'GET' ? reply('ok') : methodNotAllowed('GET')
   }
@@ -330,7 +514,7 @@ async function route(request, env) {
       version: VERSION,
       status: 'up',
       auth: 'Bearer key on POST /v1/check and POST /mcp',
-      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /billing', 'GET /status', 'GET /pricing', 'GET /welcome', 'GET /signup', 'GET /connect', 'GET /demo', 'POST /signup', 'POST /demo/check', 'GET /.well-known/oauth-protected-resource', 'POST /oauth/register', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
+      routes: ['GET /health', 'GET /v1/tics', 'GET /api', 'GET /docs', 'GET /billing', 'GET /status', 'GET /pricing', 'GET /welcome', 'GET /signup', 'POST /signup', 'GET /login', 'POST /login', 'GET /auth/verify', 'GET /account', 'POST /account/keys', 'POST /account/keys/rotate', 'POST /account/keys/revoke', 'POST /logout', 'POST /logout-all', 'GET /connect', 'GET /demo', 'POST /demo/check', 'GET /.well-known/oauth-protected-resource', 'POST /oauth/register', 'POST /v1/check', 'POST /mcp', 'POST /stripe/webhook'],
     }, 200, 'application/json; charset=utf-8')
   }
   if (path === '/status') {
@@ -365,8 +549,53 @@ async function route(request, env) {
   }
   if (path === '/signup') {
     if (request.method === 'GET') return signupPage()
-    if (request.method === 'POST') return handleSignup(request, env)
+    if (request.method === 'POST') {
+      if (!sameOrigin(request, url)) throw new HttpError(403, 'bad_origin', 'Origin is not allowed.')
+      return handleLogin(request, env, { requireOpen: true })
+    }
     return methodNotAllowed('GET')
+  }
+  if (path === '/login') {
+    if (request.method === 'GET') {
+      const { session } = await sessionOrNull(request, env)
+      return session === null ? loginPage() : redirect('/account')
+    }
+    if (request.method === 'POST') {
+      if (!sameOrigin(request, url)) throw new HttpError(403, 'bad_origin', 'Origin is not allowed.')
+      return handleLogin(request, env)
+    }
+    return methodNotAllowed('GET')
+  }
+  if (path === '/auth/verify') {
+    return request.method === 'GET' ? handleVerify(request, env) : methodNotAllowed('GET')
+  }
+  if (path === '/account') {
+    return request.method === 'GET' ? accountResponse(request, env) : methodNotAllowed('GET')
+  }
+  if (path === '/account/keys') {
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    if (!sameOrigin(request, url)) throw new HttpError(403, 'bad_origin', 'Origin is not allowed.')
+    return createKeyForAccount(request, env)
+  }
+  if (path === '/account/keys/rotate') {
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    if (!sameOrigin(request, url)) throw new HttpError(403, 'bad_origin', 'Origin is not allowed.')
+    return createKeyForAccount(request, env, { rotate: true })
+  }
+  if (path === '/account/keys/revoke') {
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    if (!sameOrigin(request, url)) throw new HttpError(403, 'bad_origin', 'Origin is not allowed.')
+    return revokeAccountKey(request, env)
+  }
+  if (path === '/logout') {
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    if (!sameOrigin(request, url)) throw new HttpError(403, 'bad_origin', 'Origin is not allowed.')
+    return logout(request, env)
+  }
+  if (path === '/logout-all') {
+    if (request.method !== 'POST') return methodNotAllowed('POST')
+    if (!sameOrigin(request, url)) throw new HttpError(403, 'bad_origin', 'Origin is not allowed.')
+    return logout(request, env, { all: true })
   }
   if (path === '/demo') {
     return request.method === 'GET' ? demoPage() : methodNotAllowed('GET')
@@ -423,7 +652,7 @@ export default {
         response.headers.set('x-request-id', requestId)
         return response
       }
-      console.error('essay-guard request failed:', error)
+      console.error('plainfork request failed:', error)
       const response = reply({ error: { code: 'internal_error', message: 'Something went wrong.' } }, 500, 'application/json; charset=utf-8')
       response.headers.set('x-request-id', requestId)
       return response

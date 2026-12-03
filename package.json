@@ -1,5 +1,5 @@
 {
-  "name": "essay-guard",
+  "name": "plainfork",
   "version": "0.1.0",
   "private": true,
   "description": "Hosted prose checker and MCP server for essays and AI writing.",
@@ -8,9 +8,11 @@
     "node": ">=22.19"
   },
   "scripts": {
-    "dev": "npx --yes wrangler@3.114.0 dev",
-    "deploy": "npx --yes wrangler@3.114.0 deploy",
+    "dev": "npx --yes wrangler@4.170.0 dev",
+    "dev:local": "node scripts/dev-server.mjs",
+    "deploy": "npx --yes wrangler@4.170.0 deploy",
     "test": "node --test",
     "key": "node scripts/new-key.mjs"
-  }
+  },
+  "license": "MIT"
 }
