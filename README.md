@@ -2,49 +2,53 @@
 
 Catch the writing habits that make text sound like a machine wrote it.
 
-PlainFork reads a paragraph, names the dull pattern it found, quotes the line,
-and gives a rule for fixing it. It runs on plain rules. No model, no tokens, and a
-few milliseconds of compute per check.
+PlainFork reads a paragraph and names the dull pattern it found. It quotes the
+line and hands back a rule for fixing it. Plain rules do the work. No model
+runs, no tokens burn, and a check costs a few milliseconds of compute.
 
-| Input | Verdict |
-|---|---|
-| The system usually caches a copy for the next request. | flag: Redundant descriptor |
-| The shared cache retains the most recent response for one hour. Each subsequent request reads the stored copy instead of executing the database query a second time. | clean, grade 8.0 |
+The checker on a flagged line and a clean one:
 
-The reply also carries a Flesch-Kincaid reading grade and a ready-to-send
-rewrite message for a model.
+```
+The system usually caches a copy for the next request.
+-> flag: Redundant descriptor
+
+The shared cache retains the most recent response for one hour. Each
+subsequent request reads the stored copy instead of executing the database
+query a second time.
+-> clean, grade 8.0
+```
+
+Every reply carries a Flesch-Kincaid reading grade. It also carries a rewrite
+message that a model can follow.
 
 ## The tools
 
 | Tool | Where | What it does |
 |---|---|---|
-| Checker API | `POST /v1/check` | Send text, get the tics, the evidence quotes, and a fix |
-| MCP server | `POST /mcp` | Gives an AI agent the checker as callable tools |
+| Checker API | `POST /v1/check` | Text in, tics and evidence quotes out, with a fix |
+| MCP server | `POST /mcp` | The checker as callable tools for an AI agent |
 | Tic catalog | `GET /v1/tics` | The full list, with a definition and example for each |
 | Demo | `POST /demo/check` | A check with no key, up to 2,000 characters |
-| Web app | `https://plainfork.com` | Sign up, make keys, read usage |
+| Web app | `https://plainfork.com` | Accounts, keys, and usage |
 
-The MCP server has four tools:
+The MCP server carries four tools:
 
 | Tool | Job |
 |---|---|
-| `check_prose` | Check a draft. Returns the tics, quotes, fix, message, and grade |
+| `check_prose` | Checks a draft and returns the tics, quotes, fix, message, and grade |
 | `get_style_contract` | The fifteen tics as prompt rules, to stop the shapes before writing |
 | `get_essay_brief` | The draft, check, fix, send loop for essays |
 | `list_tics` | The whole catalog as JSON |
 
 ## Use it for free
 
-1. Open <https://plainfork.com/signup> and enter your email.
-2. Click the link in the email. The link lives 15 minutes.
-3. On the account page, press **Create key**. The key shows once.
-4. Paste the key on <https://plainfork.com/connect> to get a copy-ready
-   agent command.
+An account starts with an email at <https://plainfork.com/signup>. The link in
+that email lives fifteen minutes and lands on an account page with a **Create
+key** button. The key appears once. <https://plainfork.com/connect> turns it
+into a copy-ready agent command. No card is involved, and the account page
+tracks the monthly allowance.
 
-No card. Free accounts get a monthly allowance; the account page shows what is
-left.
-
-Then check text from the terminal:
+A terminal check takes one curl:
 
 ```bash
 export PLAINFORK_KEY=tg_live_your_key
@@ -54,7 +58,7 @@ curl -X POST https://api.plainfork.com/v1/check \
   -d '{"text":"The system usually caches a copy for the next request."}'
 ```
 
-No account at all:
+The demo endpoint takes the same body, with no key:
 
 ```bash
 curl -X POST https://api.plainfork.com/demo/check \
@@ -64,10 +68,12 @@ curl -X POST https://api.plainfork.com/demo/check \
 
 ## Add it to an AI agent
 
-One URL: `https://api.plainfork.com/mcp`. One header:
-`Authorization: Bearer tg_live_...`. There is no local process to install.
+The endpoint is one URL, `https://api.plainfork.com/mcp`, with one header,
+`Authorization: Bearer tg_live_...`. Nothing runs on the local machine.
 
 ### Claude Code
+
+One command registers it:
 
 ```bash
 export PLAINFORK_KEY=tg_live_your_key
@@ -77,7 +83,9 @@ claude mcp add --transport http plainfork https://api.plainfork.com/mcp \
 
 ### Codex
 
-Set the key in your shell, then register the server:
+Codex reads remote servers from `~/.codex/config.toml`. The
+`bearer_token_env_var` field keeps the key out of that file. The variable goes
+into the shell first:
 
 ```bash
 export PLAINFORK_API_KEY=tg_live_your_key
@@ -85,7 +93,7 @@ codex mcp add plainfork --url https://api.plainfork.com/mcp \
   --bearer-token-env-var PLAINFORK_API_KEY
 ```
 
-Or write it into `~/.codex/config.toml` yourself:
+The same entry written by hand:
 
 ```toml
 [mcp_servers.plainfork]
@@ -93,12 +101,13 @@ url = "https://api.plainfork.com/mcp"
 bearer_token_env_var = "PLAINFORK_API_KEY"
 ```
 
-Start `codex`, then ask it to run `check_prose` on a paragraph.
+`codex` then sees the server. A request such as "run check_prose on this
+paragraph" exercises it.
 
 ### Cursor, VS Code
 
-Open <https://plainfork.com/connect>, paste the key, and press **Add to Cursor**
-or **Add to VS Code**. Other clients take this config:
+<https://plainfork.com/connect> takes a pasted key and offers **Add to Cursor**
+and **Add to VS Code**. Any other client takes this JSON:
 
 ```json
 {
@@ -113,11 +122,9 @@ or **Add to VS Code**. Other clients take this config:
 
 ### Claude web and ChatGPT
 
-Settings, then connectors, then add `https://api.plainfork.com/mcp` as a custom
-connector and approve it. Both use the same URL.
-
-Once connected, ask the agent: "Check this draft with plainfork before you
-send it."
+Both add `https://api.plainfork.com/mcp` as a custom connector under Settings,
+then Connectors. Both need approval. After that, a prompt such as "check this
+draft with plainfork before sending it" is enough.
 
 ## What it flags
 
@@ -126,20 +133,19 @@ agency, deferred noun, coy header, aphoristic closer, straw-man knockdown,
 fragment cadence, dressed metaphor, label-first framing, commentary echo,
 guidance voice, analogy scene, redundant descriptor, comma-chained sequence.
 
-`GET /v1/tics` gives a definition, an example, and a fix for each one. Paste
-`get_style_contract` into a model's system prompt to stop the shapes before
-they appear.
+`GET /v1/tics` carries a definition, an example, and a fix for each one, and
+`get_style_contract` returns the same fifteen as prompt rules.
 
-## Run it yourself
+## Local development
 
-Requires Node 22.
+The code needs Node 22.
 
 ```bash
 npm test             # 83 tests, no account needed
 npm run dev:local    # local Worker, in-memory keys, prints a key
 ```
 
-Self-host on your own Cloudflare account:
+A self-host takes five commands on a Cloudflare account:
 
 ```bash
 npx wrangler@4.170.0 d1 create plainfork
@@ -152,7 +158,7 @@ npx wrangler@4.170.0 secret put RESEND_API_KEY
 npx wrangler@4.170.0 deploy
 ```
 
-Run migration files by path. A database built from `schema.sql` has no
+Migration files run by path. A database built from `schema.sql` has no
 `d1_migrations` table, so `d1 migrations apply` would replay the `ALTER TABLE`
 files and fail. See [docs/ROUTES.md](docs/ROUTES.md) for routes, error codes,
 limits, and backups.
