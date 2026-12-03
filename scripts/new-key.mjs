@@ -41,7 +41,7 @@ const sql = `INSERT INTO api_keys (id, key_hash, email, plan, monthly_limit, cre
 
 const result = spawnSync(
   'npx',
-  ['--yes', 'wrangler@3.114.0', 'd1', 'execute', 'essay-guard', '--remote', '--command', sql],
+  ['--yes', 'wrangler@4.170.0', 'd1', 'execute', 'essay-guard', '--remote', '--command', sql],
   { encoding: 'utf8' },
 )
 if (result.status !== 0) {

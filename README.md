@@ -168,6 +168,13 @@ draft with plainfork before sending it" is enough.
 and Codex plugin directory. Build the upload ZIP with `npm run plugin`, then
 follow [docs/marketplace.md](docs/marketplace.md).
 
+The repo is also a Codex marketplace, so the plugin installs without a review:
+
+```sh
+codex plugin marketplace add faithlessruslan/PlainFork
+codex plugin add plainfork@plainfork
+```
+
 ## What it flags
 
 The catalog holds sixteen tics:
@@ -234,7 +241,7 @@ git clone https://github.com/faithlessruslan/PlainFork.git
 cd PlainFork
 npm ci
 
-npm test             # 90 tests
+npm test             # 92 tests
 npm run dev:local    # local Worker with in-memory keys; prints a key
 npm run check        # format check, lint, and tests
 ```

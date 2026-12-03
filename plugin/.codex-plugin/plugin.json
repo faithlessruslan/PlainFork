@@ -99,7 +99,9 @@
       },
       "publication": {
         "release_notes": "Initial release: check_prose, get_style_contract, get_essay_brief, and list_tics on the hosted MCP server."
-      }
+      },
+      "onboardingSkill": "./skills/setup/SKILL.md"
     }
-  }
+  },
+  "skills": "./skills/"
 }

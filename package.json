@@ -33,7 +33,7 @@
     "format:check": "prettier --check .",
     "check": "npm run format:check && npm run lint && npm test",
     "key": "node scripts/new-key.mjs",
-    "plugin": "cd plugin && rm -f ../plainfork-plugin.zip && zip -q -r ../plainfork-plugin.zip .codex-plugin .mcp.json assets"
+    "plugin": "cd plugin && rm -f ../plainfork-plugin.zip && zip -q -r ../plainfork-plugin.zip .codex-plugin .mcp.json assets skills"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
