@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { PLANS, generateKey, hashKey, monthStamp, nextMonthStart, parseBearer, secondsUntilReset } from '../lib/keys.js'
+import {
+  PLANS,
+  generateKey,
+  hashKey,
+  monthStamp,
+  nextMonthStart,
+  parseBearer,
+  secondsUntilReset,
+} from '../lib/keys.js'
 
 test('generated keys use the live prefix and are unique', () => {
   const a = generateKey()

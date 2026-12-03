@@ -19,13 +19,22 @@ const key = generateKey()
 const keyHash = await hashKey(key)
 
 const rows = {
-  keys: new Map([[keyHash, { id: 'dev-key', plan: 'free', monthly_limit: 1000, revoked_at: null, last_used_at: null }]]),
+  keys: new Map([
+    [
+      keyHash,
+      { id: 'dev-key', plan: 'free', monthly_limit: 1000, revoked_at: null, last_used_at: null },
+    ],
+  ]),
   usage: new Map(),
 }
 
 const store = {
-  async findKey(hash) { return rows.keys.get(hash) ?? null },
-  async getUsage(keyId, month) { return rows.usage.get(`${keyId}:${month}`) ?? 0 },
+  async findKey(hash) {
+    return rows.keys.get(hash) ?? null
+  },
+  async getUsage(keyId, month) {
+    return rows.usage.get(`${keyId}:${month}`) ?? 0
+  },
   async recordUse(keyId, month) {
     const name = `${keyId}:${month}`
     rows.usage.set(name, (rows.usage.get(name) ?? 0) + 1)

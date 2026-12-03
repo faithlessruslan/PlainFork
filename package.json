@@ -2,7 +2,23 @@
   "name": "plainfork",
   "version": "0.1.0",
   "private": true,
-  "description": "Hosted prose checker and MCP server for essays and AI writing.",
+  "description": "Plain-writing check, HTTP API, and MCP server for drafts, on Cloudflare Workers.",
+  "keywords": [
+    "prose",
+    "writing",
+    "mcp",
+    "cloudflare-workers",
+    "api"
+  ],
+  "homepage": "https://plainfork.com",
+  "bugs": {
+    "url": "https://github.com/faithlessruslan/PlainFork/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/faithlessruslan/PlainFork.git"
+  },
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.19"
@@ -12,7 +28,16 @@
     "dev:local": "node scripts/dev-server.mjs",
     "deploy": "npx --yes wrangler@4.170.0 deploy",
     "test": "node --test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run format:check && npm run lint && npm test",
     "key": "node scripts/new-key.mjs"
   },
-  "license": "MIT"
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.6.2"
+  }
 }

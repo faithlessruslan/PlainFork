@@ -2,12 +2,21 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-import { aiCommandText, connectPage, cursorInstallUrl, vscodeInstallUrl, welcomePage } from '../lib/site.js'
+import {
+  aiCommandText,
+  connectPage,
+  cursorInstallUrl,
+  vscodeInstallUrl,
+  welcomePage,
+} from '../lib/site.js'
 
 test('the AI command carries the endpoint, the key, and a no-print rule', () => {
   const text = aiCommandText('tg_live_abc')
   assert.match(text, /Install the PlainFork MCP server/)
-  assert.match(text, /claude mcp add --transport http plainfork https:\/\/api\.plainfork\.com\/mcp -H "Authorization: Bearer tg_live_abc"/)
+  assert.match(
+    text,
+    /claude mcp add --transport http plainfork https:\/\/api\.plainfork\.com\/mcp -H "Authorization: Bearer tg_live_abc"/,
+  )
   assert.match(text, /"Authorization":"Bearer tg_live_abc"/)
   assert.match(text, /Do not print the key/)
 })

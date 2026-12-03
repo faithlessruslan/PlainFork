@@ -1,7 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { hmacHex, parseSignatureHeader, planForPrice, stripeRequest, verifyWebhook } from '../lib/stripe.js'
+import {
+  hmacHex,
+  parseSignatureHeader,
+  planForPrice,
+  stripeRequest,
+  verifyWebhook,
+} from '../lib/stripe.js'
 
 test('signature header parsing', () => {
   const parsed = parseSignatureHeader('t=123,v1=abc,v1=def')
@@ -68,14 +74,19 @@ test('stripeRequest sends the bearer key and parses JSON', async () => {
     seen = { url, init }
     return new Response(JSON.stringify({ id: 'cs_1', status: 'complete' }), { status: 200 })
   }
-  const data = await stripeRequest({ secret: 'sk_test_x', path: '/checkout/sessions/cs_1', fetchImpl })
+  const data = await stripeRequest({
+    secret: 'sk_test_x',
+    path: '/checkout/sessions/cs_1',
+    fetchImpl,
+  })
   assert.equal(data.status, 'complete')
   assert.equal(seen.url, 'https://api.stripe.com/v1/checkout/sessions/cs_1')
   assert.equal(seen.init.headers.authorization, 'Bearer sk_test_x')
 })
 
 test('stripeRequest throws on API errors', async () => {
-  const fetchImpl = async () => new Response(JSON.stringify({ error: { message: 'bad key' } }), { status: 401 })
+  const fetchImpl = async () =>
+    new Response(JSON.stringify({ error: { message: 'bad key' } }), { status: 401 })
   await assert.rejects(
     () => stripeRequest({ secret: 'sk_test_x', path: '/balance', fetchImpl }),
     /bad key/,

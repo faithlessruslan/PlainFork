@@ -53,11 +53,14 @@ async function readParams(request) {
 }
 
 function errorPage(status, code) {
-  return htmlPage(`
+  return htmlPage(
+    `
 <h1>Authorize</h1>
 <table>
 <tr><th>Status</th><td>${code}</td></tr>
-</table>`, status)
+</table>`,
+    status,
+  )
 }
 
 /** Validate the authorize request. Returns the client or an error string. */
@@ -65,10 +68,16 @@ async function validateAuthorize(params, store) {
   if (typeof params.client_id !== 'string' || params.client_id === '') return 'invalid_client'
   const client = await store.findClient(params.client_id)
   if (client === null || client === undefined) return 'invalid_client'
-  if (typeof params.redirect_uri !== 'string' || !redirectAllowed(client, params.redirect_uri)) return 'invalid_redirect_uri'
+  if (typeof params.redirect_uri !== 'string' || !redirectAllowed(client, params.redirect_uri))
+    return 'invalid_redirect_uri'
   if (params.response_type !== 'code') return 'unsupported_response_type'
   if (params.code_challenge_method !== 'S256') return 'invalid_request'
-  if (typeof params.code_challenge !== 'string' || params.code_challenge.length < 43 || params.code_challenge.length > 128) return 'invalid_request'
+  if (
+    typeof params.code_challenge !== 'string' ||
+    params.code_challenge.length < 43 ||
+    params.code_challenge.length > 128
+  )
+    return 'invalid_request'
   return client
 }
 
@@ -92,11 +101,13 @@ export async function handleRegister(request, env) {
     if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && local)) {
       return oauthError(400, 'invalid_redirect_uri', 'Redirect URIs must use https.')
     }
-    if (parsed.hash !== '') return oauthError(400, 'invalid_redirect_uri', 'Redirect URIs cannot carry a fragment.')
+    if (parsed.hash !== '')
+      return oauthError(400, 'invalid_redirect_uri', 'Redirect URIs cannot carry a fragment.')
   }
-  const clientName = typeof body.client_name === 'string' && body.client_name.trim() !== ''
-    ? body.client_name.trim().slice(0, 100)
-    : 'MCP client'
+  const clientName =
+    typeof body.client_name === 'string' && body.client_name.trim() !== ''
+      ? body.client_name.trim().slice(0, 100)
+      : 'MCP client'
   const clientId = randomToken('client_', 16)
   const store = storeFor(env)
   await store.createClient({
@@ -105,14 +116,17 @@ export async function handleRegister(request, env) {
     redirectUris: redirectUris.map((uri) => String(uri)),
     createdAt: new Date().toISOString(),
   })
-  return json({
-    client_id: clientId,
-    client_name: clientName,
-    redirect_uris: redirectUris,
-    grant_types: ['authorization_code', 'refresh_token'],
-    response_types: ['code'],
-    token_endpoint_auth_method: 'none',
-  }, 201)
+  return json(
+    {
+      client_id: clientId,
+      client_name: clientName,
+      redirect_uris: redirectUris,
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    },
+    201,
+  )
 }
 
 export async function handleAuthorizeGet(request, env) {
@@ -143,7 +157,8 @@ export async function handleAuthorizePost(request, env) {
   const key = typeof params.key === 'string' ? params.key.trim() : ''
   if (key === '') return errorPage(400, 'missing_key')
   const keyRow = await store.findKey(await hashKey(key))
-  if (keyRow === null || keyRow === undefined || keyRow.revoked_at != null) return errorPage(401, 'invalid_key')
+  if (keyRow === null || keyRow === undefined || keyRow.revoked_at != null)
+    return errorPage(401, 'invalid_key')
 
   const code = randomToken('oac_')
   await store.createCode({
@@ -156,7 +171,8 @@ export async function handleAuthorizePost(request, env) {
   })
   const target = new URL(params.redirect_uri)
   target.searchParams.set('code', code)
-  if (typeof params.state === 'string' && params.state !== '') target.searchParams.set('state', params.state)
+  if (typeof params.state === 'string' && params.state !== '')
+    target.searchParams.set('state', params.state)
   return new Response(null, { status: 302, headers: { location: target.toString(), ...NO_STORE } })
 }
 
@@ -188,18 +204,23 @@ export async function handleToken(request, env) {
   const grant = params.grant_type
 
   if (grant === 'authorization_code') {
-    if (typeof params.code !== 'string' || params.code === '') return oauthError(400, 'invalid_request', 'Missing code.')
+    if (typeof params.code !== 'string' || params.code === '')
+      return oauthError(400, 'invalid_request', 'Missing code.')
     const row = await store.findCode(await sha256Hex(params.code))
     if (row === null || row === undefined) return oauthError(400, 'invalid_grant', 'Unknown code.')
     if (row.used_at != null) return oauthError(400, 'invalid_grant', 'Code already used.')
-    if (Number(row.expires_at) * 1000 < Date.now()) return oauthError(400, 'invalid_grant', 'Code expired.')
-    if (row.client_id !== params.client_id) return oauthError(400, 'invalid_grant', 'Client mismatch.')
-    if (row.redirect_uri !== params.redirect_uri) return oauthError(400, 'invalid_grant', 'Redirect mismatch.')
+    if (Number(row.expires_at) * 1000 < Date.now())
+      return oauthError(400, 'invalid_grant', 'Code expired.')
+    if (row.client_id !== params.client_id)
+      return oauthError(400, 'invalid_grant', 'Client mismatch.')
+    if (row.redirect_uri !== params.redirect_uri)
+      return oauthError(400, 'invalid_grant', 'Redirect mismatch.')
     if (!(await verifyPkce(String(params.code_verifier ?? ''), row.code_challenge))) {
       return oauthError(400, 'invalid_grant', 'PKCE verification failed.')
     }
     const key = await store.findKeyById(row.key_id)
-    if (key === null || key === undefined || key.revoked_at != null) return oauthError(400, 'invalid_grant', 'Key is not valid.')
+    if (key === null || key === undefined || key.revoked_at != null)
+      return oauthError(400, 'invalid_grant', 'Key is not valid.')
     await store.markCodeUsed(row.code_hash, new Date().toISOString())
     const tokens = await issueTokens(store, { keyId: row.key_id, clientId: row.client_id })
     return json(tokens)
@@ -210,14 +231,17 @@ export async function handleToken(request, env) {
       return oauthError(400, 'invalid_request', 'Missing refresh token.')
     }
     const row = await store.findTokenByRefresh(await sha256Hex(params.refresh_token))
-    if (row === null || row === undefined) return oauthError(400, 'invalid_grant', 'Unknown refresh token.')
+    if (row === null || row === undefined)
+      return oauthError(400, 'invalid_grant', 'Unknown refresh token.')
     const created = Date.parse(row.created_at ?? '')
     if (Number.isFinite(created) && Date.now() - created > REFRESH_TTL_SECONDS * 1000) {
       return oauthError(400, 'invalid_grant', 'Refresh token expired.')
     }
-    if (row.client_id !== params.client_id) return oauthError(400, 'invalid_grant', 'Client mismatch.')
+    if (row.client_id !== params.client_id)
+      return oauthError(400, 'invalid_grant', 'Client mismatch.')
     const key = await store.findKeyById(row.key_id)
-    if (key === null || key === undefined || key.revoked_at != null) return oauthError(400, 'invalid_grant', 'Key is not valid.')
+    if (key === null || key === undefined || key.revoked_at != null)
+      return oauthError(400, 'invalid_grant', 'Key is not valid.')
     await store.deleteToken(row.token_hash)
     const tokens = await issueTokens(store, { keyId: row.key_id, clientId: row.client_id })
     return json(tokens)

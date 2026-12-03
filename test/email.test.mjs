@@ -34,7 +34,8 @@ test('sends the key through Resend', async () => {
 })
 
 test('reports a Resend error without throwing', async () => {
-  const fetchImpl = async () => new Response(JSON.stringify({ message: 'domain not verified' }), { status: 403 })
+  const fetchImpl = async () =>
+    new Response(JSON.stringify({ message: 'domain not verified' }), { status: 403 })
   const result = await sendKeyEmail({
     apiKey: 're_test',
     from: 'PlainFork <boarding@plainfork.com>',
@@ -48,6 +49,12 @@ test('reports a Resend error without throwing', async () => {
 })
 
 test('skips without a key or a recipient', async () => {
-  assert.equal((await sendKeyEmail({ apiKey: '', from: 'x', to: 'a@b.c', key: 'k', plan: 'free' })).ok, false)
-  assert.equal((await sendKeyEmail({ apiKey: 're_x', from: 'x', to: '', key: 'k', plan: 'free' })).ok, false)
+  assert.equal(
+    (await sendKeyEmail({ apiKey: '', from: 'x', to: 'a@b.c', key: 'k', plan: 'free' })).ok,
+    false,
+  )
+  assert.equal(
+    (await sendKeyEmail({ apiKey: 're_x', from: 'x', to: '', key: 'k', plan: 'free' })).ok,
+    false,
+  )
 })

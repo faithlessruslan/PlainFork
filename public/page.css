@@ -9,7 +9,7 @@ body.ui-page {
   padding: 44px 0 96px;
 }
 .ui-main::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0 0 auto;
   height: 380px;
@@ -136,7 +136,9 @@ body.ui-page {
   border-radius: 9px;
   color: var(--ink);
   font: 15px/1.5 var(--sans);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
 }
 .ui-input:focus,
 .ui-textarea:focus {
@@ -337,17 +339,17 @@ body.ui-page {
   background: var(--line-strong);
   box-shadow: 0 0 0 4px var(--surface-2);
 }
-.ui-result[data-state="busy"] .ui-dot {
+.ui-result[data-state='busy'] .ui-dot {
   background: var(--blue);
   animation: ui-pulse 1.2s infinite;
 }
-.ui-result[data-state="flag"] .ui-dot {
+.ui-result[data-state='flag'] .ui-dot {
   background: var(--coral);
 }
-.ui-result[data-state="clean"] .ui-dot {
+.ui-result[data-state='clean'] .ui-dot {
   background: var(--lime);
 }
-.ui-result[data-state="error"] .ui-dot {
+.ui-result[data-state='error'] .ui-dot {
   background: var(--coral-ink);
 }
 .ui-result .ui-main table,
@@ -393,12 +395,12 @@ body.ui-page {
   text-transform: uppercase;
   color: var(--muted);
 }
-.ui-status[data-state="ok"] {
+.ui-status[data-state='ok'] {
   background: var(--lime);
   border-color: var(--lime);
   color: var(--ink);
 }
-.ui-status[data-state="error"] {
+.ui-status[data-state='error'] {
   background: #ffede8;
   border-color: #ffcdc0;
   color: var(--coral-ink);
@@ -456,7 +458,7 @@ body.ui-page {
   color: var(--blue-tint);
 }
 .ui-offer-list li::before {
-  content: "/";
+  content: '/';
   margin-right: 8px;
   color: var(--lime);
 }
@@ -508,7 +510,7 @@ body.ui-page {
   user-select: text;
   -webkit-user-select: text;
 }
-.btn[aria-disabled="true"] {
+.btn[aria-disabled='true'] {
   opacity: 0.45;
   pointer-events: none;
 }
@@ -734,9 +736,15 @@ body.ui-page {
 }
 
 @keyframes ui-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(41, 71, 255, 0.35); }
-  70% { box-shadow: 0 0 0 7px rgba(41, 71, 255, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(41, 71, 255, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(41, 71, 255, 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(41, 71, 255, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(41, 71, 255, 0);
+  }
 }
 
 @media (max-width: 900px) {
@@ -848,7 +856,7 @@ body.ui-page {
   }
 }
 
-.nav a[aria-current="page"],
-.mobile-nav a[aria-current="page"] {
+.nav a[aria-current='page'],
+.mobile-nav a[aria-current='page'] {
   color: var(--blue);
 }

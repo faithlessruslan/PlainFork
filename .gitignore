@@ -1,6 +1,6 @@
 # ---------------------------------------------
 # Secrets and environment files.
-# Real values live in Fly secrets, never in git.
+# Real values live in Worker secrets, never in git.
 # ---------------------------------------------
 .env
 .env.*
