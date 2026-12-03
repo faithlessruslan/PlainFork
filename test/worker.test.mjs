@@ -304,6 +304,7 @@ test('check without a key returns 401 missing_key', async () => {
   assert.equal(res.status, 401)
   assert.equal((await res.json()).error.code, 'missing_key')
   assert.match(res.headers.get('www-authenticate'), /Bearer/)
+  assert.match(res.headers.get('www-authenticate'), /resource_metadata="https:\/\/api\.test\//)
 })
 
 test('check with a bad key returns 401 invalid_key', async () => {

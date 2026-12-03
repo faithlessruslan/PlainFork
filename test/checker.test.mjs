@@ -32,6 +32,19 @@ test('checker counts weak candidates without flagging them', async () => {
   assert.equal(result.ok, true)
 })
 
+test('every catalog example flags its own tic', () => {
+  for (const tic of catalog()) {
+    const result = checkText(tic.example)
+    assert.ok(result.tics.includes(tic.id), `${tic.id} -> ${result.tics.join(', ')}`)
+  }
+})
+
+test('a plain negative statement is not a negation-first reveal', () => {
+  const result = checkText('It is not possible to attend the meeting.')
+  assert.equal(result.flag, false)
+  assert.ok(!result.tics.includes('negation-first-reveal'))
+})
+
 test('catalog has sixteen tics', () => {
   assert.equal(catalog().length, 16)
 })
