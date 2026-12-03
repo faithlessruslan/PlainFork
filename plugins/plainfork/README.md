@@ -1,17 +1,20 @@
 # PlainFork plugin package
 
-Portable plugin package for the Codex and ChatGPT plugin directory. It connects
-the directory listing to the hosted MCP server at
-`https://api.plainfork.com/mcp`.
+Codex-format plugin artifact. It connects the listing to the hosted MCP server
+at `https://api.plainfork.com/mcp`.
+
+GitHub target for the Codex marketplace:
+`faithlessruslan/PlainFork/plugins/plainfork`.
 
 ## Contents
 
-| Path                        | Job                                                 |
-| --------------------------- | --------------------------------------------------- |
-| `.codex-plugin/plugin.json` | Package identity, listing text, icons, review cases |
-| `.mcp.json`                 | The remote MCP server and its OAuth resource        |
-| `assets/icon.png`           | Square listing icon, light                          |
-| `assets/icon-dark.png`      | Square listing icon, dark                           |
+| Path                        | Job                                          |
+| --------------------------- | -------------------------------------------- |
+| `.codex-plugin/plugin.json` | Identity, listing text, icons, review cases  |
+| `.mcp.json`                 | The remote MCP server and its OAuth resource |
+| `assets/icon.png`           | Square listing icon, light                   |
+| `assets/icon-dark.png`      | Square listing icon, dark                    |
+| `skills/setup/SKILL.md`     | Onboarding flow for a first key              |
 
 ## Build the ZIP
 
@@ -19,10 +22,9 @@ the directory listing to the hosted MCP server at
 npm run plugin
 ```
 
-The command writes `plainfork-plugin.zip` at the repo root. Upload that file at
-<https://platform.openai.com/plugins>.
+The command writes `plainfork-plugin.zip` at the repo root for the ChatGPT
+plugin directory upload.
 
 ## Submit
 
-See [docs/marketplace.md](../docs/marketplace.md) for the portal steps and the
-materials that are still missing.
+See [docs/marketplace.md](../../docs/marketplace.md).
