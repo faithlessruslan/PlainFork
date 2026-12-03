@@ -1,26 +1,19 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/logo-paper.svg">
-  <img alt="PlainFork" src="brand/logo.svg" width="360">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
+  <img alt="PlainFork: make it plain. Sixteen rules, one pass, no model." src="docs/images/hero-light.png" width="880">
 </picture>
 
-### A plain-writing check for drafts
+&nbsp;
 
-**Catch the habits** that make text sound machine-written.<br>
-Sixteen rules, one pass, no model.
-
-[![CI](https://img.shields.io/github/actions/workflow/status/faithlessruslan/PlainFork/ci.yml?branch=main&label=CI&style=for-the-badge&logo=github)](https://github.com/faithlessruslan/PlainFork/actions/workflows/ci.yml)&nbsp;&nbsp;
-[![License: MIT](https://img.shields.io/badge/license-MIT-black?style=for-the-badge)](LICENSE)&nbsp;&nbsp;
-[![Node 22.19+](https://img.shields.io/badge/node-22.19%2B-black?style=for-the-badge&logo=node.js&logoColor=white)](package.json)
+[![CI](https://img.shields.io/github/actions/workflow/status/faithlessruslan/PlainFork/ci.yml?branch=main&label=CI&style=for-the-badge&logo=github&color=2947FF)](https://github.com/faithlessruslan/PlainFork/actions/workflows/ci.yml)&nbsp;&nbsp;
+[![License: MIT](https://img.shields.io/badge/license-MIT-0A0C10?style=for-the-badge)](LICENSE)&nbsp;&nbsp;
+[![Node 22.19+](https://img.shields.io/badge/node-22.19%2B-D2F86B?style=for-the-badge&labelColor=0A0C10&logo=node.js&logoColor=white)](package.json)
 
 </div>
 
 ---
-
-&nbsp;
-
-<img width="800" alt="The PlainFork landing page" src="docs/screenshot.png">
 
 &nbsp;
 
@@ -46,6 +39,10 @@ query a second time.
 
 Every reply carries a Flesch-Kincaid reading grade and a rewrite message that a
 model can follow.
+
+<img width="800" alt="The PlainFork landing page" src="docs/screenshot.png">
+
+&nbsp;
 
 ## The tools
 
@@ -163,6 +160,12 @@ Both add `https://api.plainfork.com/mcp` as a custom connector under Settings,
 then Connectors. Both need approval. After that, a prompt such as "check this
 draft with plainfork before sending it" is enough.
 
+### Plugin package
+
+[`plugin/`](plugin/) holds a Codex-format plugin package for the shared ChatGPT
+and Codex plugin directory. Build the upload ZIP with `npm run plugin`, then
+follow [docs/marketplace.md](docs/marketplace.md).
+
 ## What it flags
 
 The catalog holds sixteen tics:
@@ -229,7 +232,7 @@ git clone https://github.com/faithlessruslan/PlainFork.git
 cd PlainFork
 npm ci
 
-npm test             # 88 tests
+npm test             # 90 tests
 npm run dev:local    # local Worker with in-memory keys; prints a key
 npm run check        # format check, lint, and tests
 ```
@@ -270,6 +273,8 @@ files and fail.
 - <https://plainfork.com/docs> is the API reference for users.
 - <https://api.plainfork.com/status.json> reports API, database, email, and
   payment health for an uptime monitor.
+- <https://plainfork.com/support> is the support and contact page.
+- [docs/marketplace.md](docs/marketplace.md) tracks the plugin submission.
 
 ## Contributing
 
